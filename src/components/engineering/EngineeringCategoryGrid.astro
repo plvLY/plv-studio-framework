@@ -1,0 +1,147 @@
+---
+import type { EngineeringCategory } from '../../lib/contracts';
+
+interface Props {
+  categories: readonly EngineeringCategory[];
+}
+
+const { categories } = Astro.props;
+---
+
+<div class="engineering-categories">
+  {
+    categories.map((category) => (
+      <a
+        class:list={['engineering-category', { 'engineering-category--wide': category.wide }]}
+        href={category.href}
+      >
+        <span class="engineering-category__index">{String(category.order).padStart(2, '0')}</span>
+
+        <span class="engineering-category__text">
+          <span class="engineering-category__names">
+            <span class="engineering-category__name">{category.name}</span>
+            <span class="engineering-category__name-en">{category.nameEn}</span>
+          </span>
+          <span class="engineering-category__summary">{category.summary}</span>
+        </span>
+
+        <span class="engineering-category__arrow" aria-hidden="true">
+          →
+        </span>
+      </a>
+    ))
+  }
+</div>
+
+<style>
+  .engineering-categories {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .engineering-category {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-6);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    color: inherit;
+    text-decoration: none;
+    transition:
+      border-color var(--transition-fast),
+      background-color var(--transition-fast);
+  }
+
+  .engineering-category:hover,
+  .engineering-category:focus-visible {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+  }
+
+  .engineering-category--wide {
+    grid-column: 1 / -1;
+  }
+
+  .engineering-category__index {
+    color: var(--color-gray-500);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.9;
+  }
+
+  .engineering-category__text {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .engineering-category__names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .engineering-category__name {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    letter-spacing: -0.01em;
+  }
+
+  .engineering-category__name-en {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .engineering-category__summary {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .engineering-category__arrow {
+    align-self: center;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-lg);
+    transition:
+      color var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .engineering-category:hover .engineering-category__arrow,
+  .engineering-category:focus-visible .engineering-category__arrow {
+    transform: translateX(4px);
+    color: var(--color-brand);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .engineering-category:hover .engineering-category__arrow,
+    .engineering-category:focus-visible .engineering-category__arrow {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .engineering-categories {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    .engineering-category {
+      padding: var(--space-5);
+    }
+
+    .engineering-category__name {
+      font-size: var(--font-size-xl);
+    }
+  }
+</style>

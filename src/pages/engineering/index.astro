@@ -1,0 +1,194 @@
+---
+import PageLayout from '../../layouts/PageLayout.astro';
+import { loadSiteData } from '../../lib/data-source';
+import { engineeringItemsOf, selectFeatured } from '../../lib/engineering';
+import EngineeringHero from '../../components/engineering/EngineeringHero.astro';
+import EngineeringCategoryGrid from '../../components/engineering/EngineeringCategoryGrid.astro';
+import WorkflowSection from '../../components/engineering/WorkflowSection.astro';
+import ModelCollection from '../../components/engineering/ModelCollection.astro';
+import PracticeCollection from '../../components/engineering/PracticeCollection.astro';
+import StandardCollection from '../../components/engineering/StandardCollection.astro';
+import EngineeringUpdates from '../../components/engineering/EngineeringUpdates.astro';
+import SectionHeading from '../../components/ui/SectionHeading.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+
+const data = await loadSiteData();
+const engineering = data.engineering;
+
+const items = engineering?.items ?? [];
+const categories = engineering?.index.categories ?? [];
+const updates = engineering?.updates.slice(0, 3) ?? [];
+
+const processes = selectFeatured(engineeringItemsOf(items, 'workflows'), 2);
+const models = selectFeatured(engineeringItemsOf(items, 'models'), 3);
+const practices = selectFeatured(engineeringItemsOf(items, 'practices'), 4);
+const standards = selectFeatured(engineeringItemsOf(items, 'standards'), 4);
+
+const categoryNames = Object.fromEntries(
+  categories.map((category) => [category.id, category.name]),
+) as Record<string, string>;
+
+const title = `工程 — ${data.profile.brand.studioName}`;
+const description = '工作流程、开发流程、工程模型、实践方法与技术架构规范，记录 PLV Studio 如何做，以及为什么这样做。';
+---
+
+<PageLayout title={title} description={description}>
+  <EngineeringHero categoryCount={categories.length} itemCount={items.length} />
+
+  {
+    engineering ? (
+      <>
+        <section class="container engineering-section" id="system">
+          <SectionHeading
+            index="01"
+            title="工程体系"
+            description="五个长期稳定的分类，分别回答工作如何推进、项目如何交付、状态如何抽象、问题如何解决、系统如何构建。"
+          />
+          <EngineeringCategoryGrid categories={categories} />
+        </section>
+
+        <section class="container engineering-section" id="process">
+          <SectionHeading
+            index="02"
+            title="工程流程"
+            description="工作流程与开发流程分别作用于日常工作与单个项目，流程是检查清单，不是形式要求。"
+            linkHref="/engineering/workflows/"
+            linkLabel="查看分类"
+          />
+          {
+            processes.length > 0 ? (
+              <WorkflowSection processes={processes} />
+            ) : (
+              <EmptyState title="流程内容整理中" description="工作流程与开发流程会在整理完成后出现在这里。" />
+            )
+          }
+        </section>
+
+        <section class="container engineering-section" id="models">
+          <SectionHeading
+            index="03"
+            title="工程模型"
+            description="把工程实践中的状态、阶段和规则抽象为可复用模型，用于统一判断与沟通。"
+            linkHref="/engineering/models/"
+            linkLabel="全部模型"
+          />
+          {
+            models.length > 0 ? (
+              <ModelCollection models={models} />
+            ) : (
+              <EmptyState title="模型整理中" description="工程模型会在整理完成后出现在这里。" />
+            )
+          }
+        </section>
+
+        <section class="container engineering-section" id="practices">
+          <SectionHeading
+            index="04"
+            title="工程实践"
+            description="方法来自真实项目，规范来自反复验证。这里展示当前精选的实践与规范。"
+          />
+
+          <div class="engineering-subsection">
+            <header class="engineering-subsection__head">
+              <h3 class="engineering-subsection__title">实践方法</h3>
+              <a class="engineering-subsection__link" href="/engineering/practices/">全部实践 →</a>
+            </header>
+            {
+              practices.length > 0 ? (
+                <PracticeCollection practices={practices} />
+              ) : (
+                <EmptyState title="实践方法整理中" description="可复用的实践方法会在整理完成后出现在这里。" />
+              )
+            }
+          </div>
+
+          <div class="engineering-subsection">
+            <header class="engineering-subsection__head">
+              <h3 class="engineering-subsection__title">技术架构与规范</h3>
+              <a class="engineering-subsection__link" href="/engineering/standards/">全部规范 →</a>
+            </header>
+            {
+              standards.length > 0 ? (
+                <StandardCollection standards={standards} />
+              ) : (
+                <EmptyState title="技术规范整理中" description="系统架构、数据与开发规范会在整理完成后出现在这里。" />
+              )
+            }
+          </div>
+        </section>
+
+        <section class="container engineering-section" id="updates">
+          <SectionHeading
+            index="05"
+            title="工程动态"
+            description="记录通用方法、模型和规范的变化，与具体项目的开发日志分开维护。"
+            linkHref="/engineering/updates/"
+            linkLabel="全部动态"
+          />
+          {
+            updates.length > 0 ? (
+              <EngineeringUpdates updates={updates} categoryNames={categoryNames} />
+            ) : (
+              <EmptyState title="暂无工程动态" description="工程内容发生更新后，会在这里按时间记录。" />
+            )
+          }
+        </section>
+      </>
+    ) : (
+      <section class="container engineering-section">
+        <EmptyState
+          title="工程内容尚未接入"
+          description="数据仓库提供 engineering/index.json 后，这里会自动展示工程体系与精选内容。"
+          linkHref="/projects/"
+          linkLabel="先看项目"
+        />
+      </section>
+    )
+  }
+</PageLayout>
+
+<style>
+  .engineering-section {
+    margin-top: var(--section-spacing);
+    scroll-margin-top: var(--anchor-offset);
+  }
+
+  .engineering-subsection + .engineering-subsection {
+    margin-top: var(--space-12);
+  }
+
+  .engineering-subsection__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-2);
+    border-bottom: var(--border-width) solid var(--color-border-strong);
+  }
+
+  .engineering-subsection__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .engineering-subsection__link {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  .engineering-subsection__link:hover {
+    color: var(--color-brand);
+  }
+
+  @media (max-width: 47.999rem) {
+    .engineering-subsection + .engineering-subsection {
+      margin-top: var(--space-10);
+    }
+  }
+</style>

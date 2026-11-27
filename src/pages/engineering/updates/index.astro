@@ -1,0 +1,82 @@
+---
+import PageLayout from '../../../layouts/PageLayout.astro';
+import { loadSiteData } from '../../../lib/data-source';
+import EngineeringUpdates from '../../../components/engineering/EngineeringUpdates.astro';
+import PageHeader from '../../../components/ui/PageHeader.astro';
+import EmptyState from '../../../components/ui/EmptyState.astro';
+
+const data = await loadSiteData();
+const engineering = data.engineering;
+const updates = engineering?.updates ?? [];
+const categories = engineering?.index.categories ?? [];
+
+const categoryNames = Object.fromEntries(
+  categories.map((category) => [category.id, category.name]),
+) as Record<string, string>;
+
+const title = `工程动态 — ${data.profile.brand.studioName}`;
+const description = 'PLV Studio 工程模型、实践方法与技术规范的更新记录。';
+---
+
+<PageLayout title={title} description={description}>
+  <div class="container updates-page">
+    <nav class="updates-crumbs" aria-label="面包屑">
+      <a href="/">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="/engineering/">工程</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">工程动态</span>
+    </nav>
+
+    <PageHeader
+      title="工程动态"
+      description="记录通用方法、模型和规范的变化；项目开发日志仍保留在项目模块。"
+      meta={`共 ${updates.length} 条`}
+    />
+
+    <div class="updates-list">
+      {
+        updates.length > 0 ? (
+          <EngineeringUpdates updates={updates} categoryNames={categoryNames} />
+        ) : (
+          <EmptyState
+            title="暂无工程动态"
+            description="工程内容发生更新后，会在这里按时间记录。"
+            linkHref="/engineering/"
+            linkLabel="返回工程"
+          />
+        )
+      }
+    </div>
+  </div>
+</PageLayout>
+
+<style>
+  .updates-page {
+    padding-block: var(--space-6) var(--space-12);
+  }
+
+  .updates-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .updates-crumbs a {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .updates-crumbs a:hover {
+    color: var(--color-brand);
+    text-decoration: underline;
+  }
+
+  .updates-list {
+    margin-top: var(--space-8);
+  }
+</style>

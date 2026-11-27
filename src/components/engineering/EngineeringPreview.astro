@@ -1,0 +1,135 @@
+---
+import type { EngineeringItem } from '../../lib/contracts';
+
+interface Props {
+  models: readonly EngineeringItem[];
+  practices: readonly EngineeringItem[];
+  standards: readonly EngineeringItem[];
+}
+
+const { models, practices, standards } = Astro.props;
+
+const columns = [
+  { id: 'models', title: '精选模型', href: '/engineering/models/', items: models },
+  { id: 'practices', title: '实践方法', href: '/engineering/practices/', items: practices },
+  { id: 'standards', title: '技术规范', href: '/engineering/standards/', items: standards },
+];
+---
+
+<div class="engineering-preview">
+  {
+    columns.map((column) => (
+      <section class="preview-column" aria-labelledby={`preview-${column.id}`}>
+        <header class="preview-column__head">
+          <h3 class="preview-column__title" id={`preview-${column.id}`}>
+            {column.title}
+          </h3>
+          <a class="preview-column__more" href={column.href}>
+            全部 <span aria-hidden="true">→</span>
+          </a>
+        </header>
+
+        <ul class="preview-column__list">
+          {column.items.map((item) => (
+            <li class="preview-column__item">
+              <a class="preview-column__link" href={`/engineering/${item.category}/${item.id}/`}>
+                <span class="preview-column__name">{item.title}</span>
+                <span class="preview-column__summary">{item.summary}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .engineering-preview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+
+  .preview-column {
+    min-width: 0;
+    padding-top: var(--space-3);
+    border-top: 2px solid var(--color-border-strong);
+  }
+
+  .preview-column__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .preview-column__title {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .preview-column__more {
+    flex-shrink: 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  .preview-column__more:hover {
+    color: var(--color-brand);
+  }
+
+  .preview-column__list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .preview-column__item {
+    min-width: 0;
+  }
+
+  .preview-column__link {
+    display: grid;
+    gap: 2px;
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-width) solid var(--color-border);
+    text-decoration: none;
+  }
+
+  .preview-column__name {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.5;
+    transition: color var(--transition-fast);
+  }
+
+  .preview-column__link:hover .preview-column__name {
+    color: var(--color-brand);
+  }
+
+  .preview-column__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  @media (max-width: 63.999rem) {
+    .engineering-preview {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+  }
+</style>

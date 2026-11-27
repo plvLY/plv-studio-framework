@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import {
   getDocumentIndex,
+  getEngineering,
   getProfile,
   getProgress,
   getWork,
@@ -20,10 +21,11 @@ const latest = (values: Array<string | undefined>) =>
   values.filter((value): value is string => Boolean(value)).sort((left, right) => right.localeCompare(left))[0];
 
 export const GET: APIRoute = async () => {
-  const [profile, slugs, progress] = await Promise.all([
+  const [profile, slugs, progress, engineering] = await Promise.all([
     getProfile(),
     getWorkSlugs(),
     getProgress(),
+    getEngineering(),
   ]);
 
   const base = profile.seo.siteUrl.replace(/\/+$/, '');
@@ -63,6 +65,32 @@ export const GET: APIRoute = async () => {
       }
     });
   });
+
+  if (engineering) {
+    const engineeringLastmod = latest([
+      ...engineering.items.map((item) => item.updatedAt),
+      ...engineering.updates.map((update) => update.date),
+    ]);
+
+    entries.push({ path: '/engineering/', lastmod: engineeringLastmod });
+    entries.push({
+      path: '/engineering/updates/',
+      lastmod: latest(engineering.updates.map((update) => update.date)),
+    });
+
+    const categories = [...new Set(engineering.items.map((item) => item.category))];
+
+    categories.forEach((category) => {
+      entries.push({ path: `/engineering/${category}/`, lastmod: engineeringLastmod });
+    });
+
+    engineering.items.forEach((item) => {
+      entries.push({
+        path: `/engineering/${item.category}/${item.id}/`,
+        lastmod: item.updatedAt,
+      });
+    });
+  }
 
   const urls = entries
     .map((entry) => {

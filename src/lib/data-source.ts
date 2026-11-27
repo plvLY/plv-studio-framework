@@ -2,6 +2,8 @@ import matter from 'gray-matter';
 import type { z } from 'zod';
 import {
   DataContractError,
+  engineeringIndexSchema,
+  engineeringUpdatesSchema,
   parseContract,
   profileSchema,
   progressSchema,
@@ -10,6 +12,9 @@ import {
   workSchema,
   worksIndexSchema,
   type DocumentMeta,
+  type EngineeringIndex,
+  type EngineeringItem,
+  type EngineeringUpdate,
   type Profile,
   type Progress,
   type Skills,
@@ -49,12 +54,21 @@ export interface LoadedDocument {
   body: string;
 }
 
+export interface EngineeringData {
+  index: EngineeringIndex;
+  updates: EngineeringUpdate[];
+  /** 仅 published 内容，按分类内 order 升序。 */
+  items: EngineeringItem[];
+}
+
 export interface SiteData {
   profile: Profile;
   index: WorksIndex;
   works: Record<string, Work>;
   progress: Progress;
   skills: Skills | null;
+  /** 工程内容；数据仓库未提供 /engineering/index.json 时为 null。 */
+  engineering: EngineeringData | null;
   /** 每个作品的公开文档，按 order 升序。 */
   documents: Record<string, LoadedDocument[]>;
   /** 不阻断构建的契约告警（V-14 ~ V-17）。 */
@@ -308,12 +322,28 @@ async function checkImage(path: string, file: string, fieldPath: string): Promis
 async function loadSiteDataInternal(): Promise<SiteData> {
   resolveDataBase();
 
-  const [profile, index, progress, skills] = await Promise.all([
-    loadJson('/profile.json', profileSchema),
-    loadJson('/works/index.json', worksIndexSchema),
-    loadJson('/progress.json', progressSchema),
-    loadOptionalJson('/skills.json', skillsSchema),
-  ]);
+  const [profile, index, progress, skills, engineeringIndex, engineeringUpdates] =
+    await Promise.all([
+      loadJson('/profile.json', profileSchema),
+      loadJson('/works/index.json', worksIndexSchema),
+      loadJson('/progress.json', progressSchema),
+      loadOptionalJson('/skills.json', skillsSchema),
+      loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
+      loadOptionalJson('/engineering/updates/index.json', engineeringUpdatesSchema),
+    ]);
+
+  const engineering: EngineeringData | null = engineeringIndex
+    ? {
+        index: engineeringIndex,
+        updates: [...(engineeringUpdates?.updates ?? [])].sort(
+          (left, right) =>
+            right.date.localeCompare(left.date) || right.id.localeCompare(left.id),
+        ),
+        items: engineeringIndex.items
+          .filter((item) => item.status === 'published')
+          .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id)),
+      }
+    : null;
 
   const works: Record<string, Work> = {};
 
@@ -371,7 +401,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
 
   await Promise.all(imageChecks);
 
-  return { profile, index, works, progress, skills, documents, warnings };
+  return { profile, index, works, progress, skills, engineering, documents, warnings };
 }
 
 let siteDataPromise: Promise<SiteData> | null = null;
@@ -430,6 +460,39 @@ export async function getProgress(): Promise<Progress> {
 
 export async function getSkills(): Promise<Skills | null> {
   return (await loadSiteData()).skills;
+}
+
+export async function getEngineering(): Promise<EngineeringData | null> {
+  return (await loadSiteData()).engineering;
+}
+
+/** 返回指定工程内容的元信息与 Markdown 正文；只允许读取 published 内容。 */
+export async function getEngineeringDocument(
+  category: string,
+  id: string,
+): Promise<{ item: EngineeringItem; body: string }> {
+  const engineering = await getEngineering();
+  const item = engineering?.items.find(
+    (candidate) => candidate.category === category && candidate.id === id,
+  );
+
+  if (!item) {
+    throw new DataSourceError(
+      `/engineering/${category}/${id}`,
+      'id',
+      'ENG-01',
+      `工程内容 ${category}/${id} 不存在或不是 published 状态`,
+    );
+  }
+
+  const path = `/engineering/${item.path}`;
+  const raw = await fetchTextRaw(path);
+
+  if (raw === MISSING) {
+    throw new DataSourceError(path, 'path', 'ENG-02', `${path} 不存在（404）`);
+  }
+
+  return { item, body: stripFrontmatter(raw) };
 }
 
 /** 返回指定作品的公开文档索引（已按 order 升序）。 */

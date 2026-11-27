@@ -1,0 +1,236 @@
+---
+import type { EngineeringCategory, EngineeringItem } from '../../lib/contracts';
+import MarkdownBody from '../docs/MarkdownBody.astro';
+import DocToc from '../docs/DocToc.astro';
+
+interface HeadingItem {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  item: EngineeringItem;
+  category?: EngineeringCategory;
+  html: string;
+  headings: readonly HeadingItem[];
+  siblings: readonly EngineeringItem[];
+}
+
+const { item, category, html, headings, siblings } = Astro.props;
+
+const tocItems = headings
+  .filter((heading) => heading.depth === 2 || heading.depth === 3)
+  .map((heading) => ({ id: heading.slug, text: heading.text, level: heading.depth }));
+
+const categoryName = category?.name ?? item.category;
+const categoryHref = `/engineering/${item.category}/`;
+---
+
+<div class="container engineering-detail">
+  <nav class="engineering-detail__crumbs" aria-label="面包屑">
+    <a href="/">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="/engineering/">工程</a>
+    <span aria-hidden="true">/</span>
+    <a href={categoryHref}>{categoryName}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{item.title}</span>
+  </nav>
+
+  <header class="engineering-detail__head">
+    <p class="engineering-detail__kicker">
+      {categoryName}
+      {category && <span class="engineering-detail__kicker-en">{category.nameEn}</span>}
+    </p>
+    <h1 class="engineering-detail__title">{item.title}</h1>
+    <p class="engineering-detail__summary">{item.summary}</p>
+    <p class="engineering-detail__meta">
+      更新于 <time datetime={item.updatedAt}>{item.updatedAt}</time>
+    </p>
+  </header>
+
+  <div class="engineering-detail__body">
+    <article class="engineering-detail__main">
+      <MarkdownBody html={html} />
+    </article>
+
+    <aside class="engineering-detail__aside" aria-label="工程内容信息">
+      {tocItems.length > 0 && <DocToc items={tocItems} title="本页目录" page scrollspy />}
+
+      {
+        siblings.length > 0 && (
+          <section class="engineering-detail__siblings">
+            <p class="engineering-detail__aside-label">同类内容</p>
+            <ol class="engineering-detail__sibling-list">
+              {siblings.map((sibling) => (
+                <li>
+                  <a
+                    href={`/engineering/${sibling.category}/${sibling.id}/`}
+                    aria-current={sibling.id === item.id ? 'page' : undefined}
+                  >
+                    {sibling.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )
+      }
+    </aside>
+  </div>
+</div>
+
+<style>
+  .engineering-detail {
+    padding-block: var(--space-6) var(--space-12);
+  }
+
+  .engineering-detail__crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .engineering-detail__crumbs a {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .engineering-detail__crumbs a:hover {
+    color: var(--color-brand);
+    text-decoration: underline;
+  }
+
+  .engineering-detail__head {
+    padding-bottom: var(--space-6);
+    border-bottom: var(--border-width) solid var(--color-border-strong);
+  }
+
+  .engineering-detail__kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-3);
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.06em;
+  }
+
+  .engineering-detail__kicker-en {
+    color: var(--color-text-tertiary);
+    font-weight: var(--font-weight-regular);
+  }
+
+  .engineering-detail__title {
+    margin: 0;
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-heading);
+    letter-spacing: -0.02em;
+  }
+
+  .engineering-detail__summary {
+    max-width: 46em;
+    margin: var(--space-3) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-body);
+  }
+
+  .engineering-detail__meta {
+    margin: var(--space-4) 0 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .engineering-detail__body {
+    display: grid;
+    grid-template-columns: minmax(0, var(--content-width)) 220px;
+    justify-content: space-between;
+    gap: var(--space-12);
+    padding-block: var(--space-10);
+  }
+
+  .engineering-detail__main {
+    min-width: 0;
+  }
+
+  .engineering-detail__aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .engineering-detail__siblings {
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .engineering-detail__aside-label {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.08em;
+  }
+
+  .engineering-detail__sibling-list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .engineering-detail__sibling-list a {
+    display: block;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    text-decoration: none;
+  }
+
+  .engineering-detail__sibling-list a:hover {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  .engineering-detail__sibling-list a[aria-current='page'] {
+    background: var(--color-brand-soft);
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  @media (max-width: 63.999rem) {
+    .engineering-detail__body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
+      padding-block: var(--space-8);
+    }
+
+    .engineering-detail__aside {
+      padding-top: var(--space-4);
+      border-top: var(--border-width) solid var(--color-border);
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .engineering-detail__title {
+      font-size: var(--font-size-2xl);
+    }
+  }
+</style>

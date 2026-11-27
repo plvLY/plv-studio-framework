@@ -15,7 +15,7 @@ try {
   console.log(
     `✔ 数据校验通过：${data.index.slugs.length} 个作品 / ${documentCount} 篇公开文档 / ${
       data.skills?.tabs.length ?? 0
-    } 个能力标签页`,
+    } 个能力标签页 / ${data.engineering?.items.length ?? 0} 篇工程内容`,
   );
 } catch (error) {
   console.error(formatDataError(error));

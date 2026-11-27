@@ -39,7 +39,8 @@ export interface SiteNavItem {
 /** 全站主导航，Header / Footer / MobileNav 共用。 */
 export const SITE_NAV_ITEMS: readonly SiteNavItem[] = [
   { href: '/', label: '首页' },
-  { href: '/projects/', label: '作品' },
+  { href: '/projects/', label: '项目' },
+  { href: '/engineering/', label: '工程' },
   { href: '/about/', label: '关于' },
 ];
 

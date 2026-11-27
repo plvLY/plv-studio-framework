@@ -187,6 +187,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
+  /* 始终预留滚动条槽位，避免短页面切换时内容横向跳动 */
+  scrollbar-gutter: stable;
 }
 
 body {

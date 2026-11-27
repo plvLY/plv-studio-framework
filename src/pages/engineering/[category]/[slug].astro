@@ -1,0 +1,57 @@
+---
+import PageLayout from '../../../layouts/PageLayout.astro';
+import {
+  getEngineering,
+  getEngineeringDocument,
+  loadSiteData,
+} from '../../../lib/data-source';
+import { findEngineeringCategory } from '../../../lib/engineering';
+import { renderMarkdown } from '../../../lib/markdown';
+import EngineeringDetail from '../../../components/engineering/EngineeringDetail.astro';
+
+export async function getStaticPaths() {
+  const engineering = await getEngineering();
+
+  if (!engineering) {
+    return [];
+  }
+
+  return engineering.items.map((item) => ({
+    params: { category: item.category, slug: item.id },
+  }));
+}
+
+const { category: categoryId, slug } = Astro.params;
+
+if (!categoryId || !slug) {
+  throw new Error('缺少工程内容路径');
+}
+
+const [data, document] = await Promise.all([
+  loadSiteData(),
+  getEngineeringDocument(categoryId, slug),
+]);
+
+const engineering = data.engineering;
+const category = findEngineeringCategory(engineering?.index, document.item.category);
+const siblings = engineering?.items.filter((item) => item.category === document.item.category) ?? [];
+
+const { html, headings } = await renderMarkdown(
+  document.body,
+  'engineering',
+  '/images/engineering',
+);
+
+const title = `${document.item.title} — 工程 — ${data.profile.brand.studioName}`;
+const description = document.item.summary;
+---
+
+<PageLayout title={title} description={description}>
+  <EngineeringDetail
+    item={document.item}
+    category={category}
+    html={html}
+    headings={headings}
+    siblings={siblings}
+  />
+</PageLayout>

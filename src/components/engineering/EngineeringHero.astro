@@ -1,0 +1,164 @@
+---
+interface Props {
+  categoryCount: number;
+  itemCount: number;
+}
+
+const { categoryCount, itemCount } = Astro.props;
+
+const keywords = [
+  { en: 'WORKFLOW', cn: '工作流' },
+  { en: 'MODELS', cn: '模型' },
+  { en: 'METHODS', cn: '方法' },
+  { en: 'STANDARDS', cn: '标准' },
+];
+---
+
+<section class="engineering-hero">
+  <div class="container engineering-hero__inner">
+    <div class="engineering-hero__text">
+      <p class="engineering-hero__kicker">ENGINEERING / 工程</p>
+
+      <h1 class="engineering-hero__title">
+        <span class="engineering-hero__title-line">将经验转化为方法，</span>
+        <span class="engineering-hero__title-line engineering-hero__title-line--accent">
+          将方法沉淀为体系。
+        </span>
+      </h1>
+
+      <p class="engineering-hero__subtitle">
+        工程不只是完成项目的过程，也是持续建立、验证和改进方法的过程。
+      </p>
+
+      <p class="engineering-hero__meta">{categoryCount} 个分类 · {itemCount} 篇公开内容</p>
+    </div>
+
+    <ul class="engineering-hero__keywords" aria-label="工程关键词">
+      {
+        keywords.map((keyword, index) => (
+          <li class="engineering-hero__keyword">
+            <span class="engineering-hero__keyword-index">{String(index + 1).padStart(2, '0')}</span>
+            <span class="engineering-hero__keyword-en">{keyword.en}</span>
+            <span class="engineering-hero__keyword-cn">{keyword.cn}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .engineering-hero {
+    padding-block: var(--space-20) var(--space-16);
+    border-bottom: var(--border-width) solid var(--color-border-strong);
+  }
+
+  .engineering-hero__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: var(--space-16);
+    align-items: end;
+  }
+
+  .engineering-hero__kicker {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.08em;
+  }
+
+  .engineering-hero__title {
+    margin: 0;
+    font-size: clamp(38px, 5.4vw, var(--font-size-4xl));
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    letter-spacing: -0.03em;
+  }
+
+  .engineering-hero__title-line {
+    display: block;
+  }
+
+  .engineering-hero__title-line--accent {
+    color: var(--color-brand);
+  }
+
+  .engineering-hero__subtitle {
+    max-width: 32em;
+    margin: var(--space-6) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-body);
+  }
+
+  .engineering-hero__meta {
+    margin: var(--space-6) 0 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .engineering-hero__keywords {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border-top: var(--border-width) solid var(--color-border);
+    list-style: none;
+  }
+
+  .engineering-hero__keyword {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .engineering-hero__keyword-index {
+    color: var(--color-gray-500);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .engineering-hero__keyword-en {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    letter-spacing: 0.06em;
+  }
+
+  .engineering-hero__keyword-cn {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  @media (max-width: 63.999rem) {
+    .engineering-hero {
+      padding-block: var(--space-12) var(--space-10);
+    }
+
+    .engineering-hero__inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-10);
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .engineering-hero {
+      padding-block: var(--space-10) var(--space-8);
+    }
+
+    .engineering-hero__title {
+      font-size: 34px;
+    }
+
+    .engineering-hero__subtitle {
+      font-size: var(--font-size-base);
+    }
+  }
+</style>

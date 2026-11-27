@@ -10,14 +10,15 @@ import {
   deriveReleaseLog,
 } from '../lib/derive';
 import type { Work } from '../lib/contracts';
+import { engineeringItemsOf, selectFeatured } from '../lib/engineering';
 import Hero from '../components/project/Hero.astro';
 import LiveStats from '../components/project/LiveStats.astro';
 import FeaturedCard from '../components/project/FeaturedCard.astro';
 import DevelopingCard from '../components/project/DevelopingCard.astro';
-import CapabilityTabs from '../components/project/CapabilityTabs.astro';
 import ReleaseLog from '../components/project/ReleaseLog.astro';
-import ProcessTrack from '../components/project/ProcessTrack.astro';
 import ProjectCard from '../components/project/ProjectCard.astro';
+import EngineeringPreview from '../components/engineering/EngineeringPreview.astro';
+import WorkflowSection from '../components/engineering/WorkflowSection.astro';
 import SectionHeading from '../components/ui/SectionHeading.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
 
@@ -43,7 +44,22 @@ const releaseLog = deriveReleaseLog(data.progress.projects, data.works, 5);
 const hasReleaseLog =
   releaseLog.released.length + releaseLog.inProgress.length + releaseLog.planned.length > 0;
 
-const skillsTabs = data.skills?.tabs ?? [];
+const engineeringItems = data.engineering?.items ?? [];
+const engineeringModels = selectFeatured(engineeringItemsOf(engineeringItems, 'models'), 3);
+const engineeringPractices = selectFeatured(
+  engineeringItemsOf(engineeringItems, 'practices'),
+  4,
+);
+const engineeringStandards = selectFeatured(
+  engineeringItemsOf(engineeringItems, 'standards'),
+  4,
+);
+const engineeringProcesses = selectFeatured(
+  engineeringItemsOf(engineeringItems, 'workflows'),
+  2,
+);
+const hasEngineeringPreview =
+  engineeringModels.length + engineeringPractices.length + engineeringStandards.length > 0;
 
 const cardProps = (work: Work) => {
   const project = data.progress.projects[work.slug];
@@ -134,18 +150,31 @@ const description = data.profile.seo.defaultDescription;
     )
   }
 
-  {
-    skillsTabs.length > 0 && (
-      <section class="container home-section" data-reveal>
-        <SectionHeading
-          index="04"
-          title="能力与证据"
-          description="能力不靠形容词，靠项目、文档与代码来证明。点开任一方向，先看站内实现脉络。"
+  <section class="container home-section" data-reveal>
+    <SectionHeading
+      index="04"
+      title="工程实践"
+      description="模型、方法与规范来自真实项目，并持续接受验证。这里只展示当前精选内容。"
+      linkHref="/engineering/"
+      linkLabel="进入工程"
+    />
+    {
+      hasEngineeringPreview ? (
+        <EngineeringPreview
+          models={engineeringModels}
+          practices={engineeringPractices}
+          standards={engineeringStandards}
         />
-        <CapabilityTabs tabs={skillsTabs} />
-      </section>
-    )
-  }
+      ) : (
+        <EmptyState
+          title="工程内容整理中"
+          description="工程模型、实践方法与技术规范会在整理完成后出现在这里。"
+          linkHref="/engineering/"
+          linkLabel="查看工程"
+        />
+      )
+    }
+  </section>
 
   {
     hasReleaseLog && (
@@ -163,12 +192,23 @@ const description = data.profile.seo.defaultDescription;
   <section class="container home-section" data-reveal>
     <SectionHeading
       index="06"
-      title="通用开发流程"
-      description="从产品规划到运行迭代，八个阶段都对应站内真实文档与记录，而不只是概念。"
-      linkHref="/about/#process"
-      linkLabel="了解工作方式"
+      title="工程流程"
+      description="工作室如何组织与推进工作，以及一个项目如何从需求走向交付。"
+      linkHref="/engineering/workflows/"
+      linkLabel="查看完整流程"
     />
-    <ProcessTrack />
+    {
+      engineeringProcesses.length > 0 ? (
+        <WorkflowSection processes={engineeringProcesses} compact />
+      ) : (
+        <EmptyState
+          title="流程内容整理中"
+          description="工作流程与开发流程会在整理完成后出现在这里。"
+          linkHref="/engineering/"
+          linkLabel="查看工程"
+        />
+      )
+    }
   </section>
 </BaseLayout>
 

@@ -1,0 +1,173 @@
+---
+import { STAGE_STATUS_LABELS } from '../../lib/constants';
+import type { ProjectStage } from '../../lib/contracts';
+
+interface Props {
+  stages: readonly ProjectStage[];
+  /** 横向紧凑模式，用于卡片；纵向模式用于详情页。 */
+  variant?: 'compact' | 'full';
+}
+
+const { stages, variant = 'compact' } = Astro.props;
+const currentId = stages.find((stage) => stage.status === 'in_progress')?.id;
+---
+
+<ol class:list={['stage-timeline', `stage-timeline--${variant}`]}>
+  {
+    stages.map((stage, index) => (
+      <li
+        class="stage-timeline__item"
+        data-status={stage.status}
+        aria-current={stage.id === currentId ? 'step' : undefined}
+      >
+        <span class="stage-timeline__marker" aria-hidden="true" />
+        <span class="stage-timeline__name">{stage.name}</span>
+        <span class="stage-timeline__status">{STAGE_STATUS_LABELS[stage.status]}</span>
+        {variant === 'full' && (
+          <span class="stage-timeline__index" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+        )}
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .stage-timeline {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stage-timeline--compact {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .stage-timeline--full {
+    gap: 0;
+  }
+
+  .stage-timeline__item {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .stage-timeline--full .stage-timeline__item {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .stage-timeline__marker {
+    display: block;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--color-border);
+  }
+
+  .stage-timeline--full .stage-timeline__marker {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface);
+  }
+
+  .stage-timeline__item[data-status='completed'] .stage-timeline__marker {
+    background: var(--color-success);
+  }
+
+  .stage-timeline--full .stage-timeline__item[data-status='completed'] .stage-timeline__marker {
+    border-color: var(--color-success);
+    background: var(--color-success);
+  }
+
+  .stage-timeline__item[data-status='in_progress'] .stage-timeline__marker {
+    background: var(--color-brand);
+  }
+
+  .stage-timeline--full .stage-timeline__item[data-status='in_progress'] .stage-timeline__marker {
+    border-color: var(--color-brand);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 4px var(--color-brand-soft);
+  }
+
+  .stage-timeline__item[data-status='skipped'] .stage-timeline__marker,
+  .stage-timeline__item[data-status='not_applicable'] .stage-timeline__marker {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--color-border),
+      var(--color-border) 3px,
+      transparent 3px,
+      transparent 6px
+    );
+  }
+
+  .stage-timeline__name {
+    color: var(--color-text-tertiary);
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-timeline__item[data-status='completed'] .stage-timeline__name {
+    color: var(--color-text-secondary);
+  }
+
+  .stage-timeline__item[aria-current='step'] .stage-timeline__name {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .stage-timeline--full .stage-timeline__name {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    text-align: left;
+    white-space: normal;
+  }
+
+  .stage-timeline__status {
+    color: var(--color-text-tertiary);
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .stage-timeline--full .stage-timeline__status {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    text-align: right;
+  }
+
+  .stage-timeline__item[data-status='completed'] .stage-timeline__status {
+    color: var(--color-success);
+  }
+
+  .stage-timeline__item[data-status='in_progress'] .stage-timeline__status {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .stage-timeline--full .stage-timeline__index {
+    color: var(--color-gray-500);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  @media (max-width: 47.999rem) {
+    .stage-timeline--compact {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-2);
+    }
+  }
+</style>

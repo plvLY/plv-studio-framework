@@ -1,0 +1,145 @@
+---
+import { PROJECT_TYPE_LABELS } from '../../lib/constants';
+import type { ProjectType } from '../../lib/contracts';
+
+interface Props {
+  types?: readonly ProjectType[];
+}
+
+const { types = [] } = Astro.props;
+
+// 状态筛选按分组匹配：「持续迭代」同时属于「已交付」。
+const statusGroups = [
+  { value: 'all', label: '全部' },
+  { value: 'developing', label: '开发中' },
+  { value: 'delivered', label: '已交付' },
+  { value: 'iterating', label: '持续迭代' },
+  { value: 'archived', label: '已归档' },
+];
+
+const typeOptions: Array<{ value: string; label: string }> = [
+  { value: 'all', label: '全部' },
+  ...types.map((type) => ({ value: type, label: PROJECT_TYPE_LABELS[type] })),
+];
+---
+
+<div class="project-filters" data-project-filters>
+  <div class="project-filters__group" role="group" aria-label="按状态筛选">
+    <p class="project-filters__label">状态</p>
+    <div class="project-filters__options">
+      {
+        statusGroups.map((group) => (
+          <button
+            class="project-filters__option"
+            type="button"
+            data-filter="status"
+            data-value={group.value}
+            aria-pressed={group.value === 'all' ? 'true' : 'false'}
+          >
+            {group.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="project-filters__group" role="group" aria-label="按类型筛选">
+    <p class="project-filters__label">类型</p>
+    <div class="project-filters__options">
+      {
+        typeOptions.map((option) => (
+          <button
+            class="project-filters__option"
+            type="button"
+            data-filter="type"
+            data-value={option.value}
+            aria-pressed={option.value === 'all' ? 'true' : 'false'}
+          >
+            {option.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="project-filters__group" role="group" aria-label="排序方式">
+    <p class="project-filters__label">排序</p>
+    <div class="project-filters__options">
+      <button class="project-filters__option" type="button" data-sort="updated-desc" aria-pressed="true">
+        最近更新
+      </button>
+      <button class="project-filters__option" type="button" data-sort="updated-asc" aria-pressed="false">
+        最早更新
+      </button>
+      <button class="project-filters__option" type="button" data-sort="title" aria-pressed="false">
+        名称
+      </button>
+    </div>
+  </div>
+
+  <p class="project-filters__count" data-filter-count aria-live="polite"></p>
+</div>
+
+<style>
+  .project-filters {
+    display: grid;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+
+  .project-filters__group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .project-filters__label {
+    width: 2.5em;
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .project-filters__options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .project-filters__option {
+    padding: 4px 10px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    cursor: pointer;
+    transition:
+      border-color var(--transition-fast),
+      color var(--transition-fast),
+      background-color var(--transition-fast);
+  }
+
+  .project-filters__option:hover {
+    border-color: var(--color-border-strong);
+    color: var(--color-text-primary);
+  }
+
+  .project-filters__option[aria-pressed='true'] {
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-filters__count {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+</style>

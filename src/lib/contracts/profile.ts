@@ -8,6 +8,7 @@ import {
   themeModeSchema,
 } from './common';
 
+
 const emailSchema = z
   .string()
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, '邮箱格式无效');
@@ -38,8 +39,6 @@ export const profileSchema = z.strictObject({
     heroKicker: nonEmptyString,
     heroTitle: nonEmptyString,
     heroSubtitle: nonEmptyString,
-    // 精选作品 1 ~ 3 个；超过 3 个由 validateBundle 给出 warn（V-17）。
-    featuredSlugs: z.array(slugSchema).min(1, '至少指定 1 个精选作品'),
   }),
   social: z.array(socialSchema),
   seo: z.strictObject({

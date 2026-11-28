@@ -1,0 +1,211 @@
+---
+import { PROJECT_TYPE_LABELS } from '../../lib/constants';
+import type { Project } from '../../lib/contracts';
+import TechBadge from '../ui/TechBadge.astro';
+import ProjectStatusBadge from './ProjectStatusBadge.astro';
+
+interface Props {
+  project: Project;
+  recentUpdate: string;
+  coverUrl: string;
+}
+
+const { project, recentUpdate, coverUrl } = Astro.props;
+const isExternal = (url: string) => url.startsWith('https://');
+---
+
+<header class="detail-header">
+  <div class="detail-header__text">
+    <p class="detail-header__kicker">PROJECT / {PROJECT_TYPE_LABELS[project.type]}</p>
+
+    <h1 class="detail-header__title">{project.title}</h1>
+
+    {project.subtitle && <p class="detail-header__subtitle">{project.subtitle}</p>}
+
+    <p class="detail-header__summary">{project.summary}</p>
+
+    <dl class="detail-header__facts">
+      <div>
+        <dt>状态</dt>
+        <dd><ProjectStatusBadge status={project.status} /></dd>
+      </div>
+      <div>
+        <dt>类型</dt>
+        <dd>{PROJECT_TYPE_LABELS[project.type]}</dd>
+      </div>
+      <div>
+        <dt>开始时间</dt>
+        <dd><time datetime={project.startedAt}>{project.startedAt}</time></dd>
+      </div>
+      <div>
+        <dt>最近更新</dt>
+        <dd><time datetime={recentUpdate}>{recentUpdate}</time></dd>
+      </div>
+    </dl>
+
+    <ul class="detail-header__tags" aria-label="技术栈">
+      {project.techStack.map((tag) => <li><TechBadge label={tag} /></li>)}
+    </ul>
+
+    {
+      project.links.length > 0 && (
+        <ul class="detail-header__links">
+          {project.links.map((link) => (
+            <li>
+              <a
+                href={link.url}
+                target={isExternal(link.url) ? '_blank' : undefined}
+                rel={isExternal(link.url) ? 'noopener noreferrer' : undefined}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+
+  <div class="detail-header__cover">
+    <img
+      src={coverUrl}
+      alt={project.coverAlt}
+      width="640"
+      height="400"
+      loading="eager"
+      decoding="async"
+    />
+  </div>
+</header>
+
+<style>
+  .detail-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--space-10);
+    align-items: start;
+    padding-block: var(--space-6) var(--space-8);
+    border-bottom: var(--border-width) solid var(--color-border-strong);
+  }
+
+  .detail-header__kicker {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
+  }
+
+  .detail-header__title {
+    margin: 0;
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    letter-spacing: -0.02em;
+  }
+
+  .detail-header__subtitle {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-lg);
+    line-height: 1.6;
+  }
+
+  .detail-header__summary {
+    max-width: 52em;
+    margin: var(--space-3) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-body);
+  }
+
+  .detail-header__facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: var(--space-4) 0;
+    border-top: var(--border-width) solid var(--color-border);
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .detail-header__facts div {
+    display: grid;
+    gap: 4px;
+  }
+
+  .detail-header__facts dt {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  .detail-header__facts dd {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .detail-header__facts time {
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .detail-header__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .detail-header__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+  }
+
+  .detail-header__cover {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .detail-header__cover img {
+    position: absolute;
+    inset: var(--space-4);
+    display: block;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+
+  @media (max-width: 63.999rem) {
+    .detail-header {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .detail-header__cover {
+      max-width: 320px;
+    }
+
+    .detail-header__facts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .detail-header__title {
+      font-size: var(--font-size-2xl);
+    }
+  }
+</style>

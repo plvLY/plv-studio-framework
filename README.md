@@ -29,16 +29,16 @@ plv-studio-framework/
 ├─ src/
 │  ├─ components/
 │  │  ├─ layout/                # SiteHeader、MobileNav、ThemeToggle、SiteFooter、SkipLink
-│  │  ├─ project/               # Hero、卡片、能力 Tabs、发布日志、流程轨道等业务组件
+│  │  ├─ projects/              # 项目模块：Hero、概览、当前开发、集合筛选、动态、详情各段
+│  │  ├─ project/               # 首页复用的 Hero、卡片、能力 Tabs 等组件
 │  │  ├─ engineering/           # 工程 Hero、分类网格、流程、模型、实践、规范、动态、详情
-│  │  ├─ progress/              # StageTimeline 阶段时间线
 │  │  ├─ docs/                  # MarkdownBody、DocToc、DocPager、DocumentCard
-│  │  └─ ui/                    # Button、SectionHeading、PageHeader、徽标、进度条等基础组件
+│  │  └─ ui/                    # Button、SectionHeading、PageHeader、进度条等基础组件
 │  ├─ layouts/                  # BaseLayout / PageLayout / DocLayout
 │  ├─ lib/
 │  │  ├─ contracts/             # Zod Schema、错误类型、跨文件校验（V-xx 规则）
 │  │  ├─ data-source.ts         # 构建期数据拉取、缓存、并发控制、图片 HEAD 校验
-│  │  ├─ derive.ts              # 总进度、最近更新、发布日志等派生口径
+│  │  ├─ derive.ts              # 阶段进度、当前阶段、项目统计与动态等派生口径
 │  │  ├─ engineering.ts         # 工程内容分类筛选与精选回退
 │  │  ├─ markdown.ts            # Markdown 渲染（Shiki + Mermaid + 标题锚点）
 │  │  ├─ mermaid.ts             # Mermaid 渲染配置（与 markdown.ts 共用中性主题）
@@ -82,7 +82,7 @@ npm run dev -- --port 4320
 | --- | --- | --- |
 | `npm run dev` | 开发服务器，支持热更新 | 是（页面渲染时） |
 | `npm run check` | `astro check` 类型与模板检查 | 否 |
-| `npm run validate:data` | 只拉取并校验数据，输出作品/文档/能力/工程内容数量 | 是 |
+| `npm run validate:data` | 只拉取并校验数据，输出项目/文档/动态/能力/工程内容数量 | 是 |
 | `npm run build` | 预渲染全部页面到 `dist/` | 是（缺失直接失败） |
 | `npm run preview` | 本地预览构建产物 | 否（读取 `dist/`） |
 
@@ -107,9 +107,9 @@ npm run preview -- --port 4322
 
 | 路由 | 页面 |
 | --- | --- |
-| `/` | 首页：Hero、工作室概览、精选作品、正在开发、工程实践、发布日志、工程流程 |
-| `/projects/` | 作品列表 |
-| `/projects/[slug]/` | 作品详情：痛点方案价值、架构与流程、项目概览、进度时间线、设计文档、验收上线 |
+| `/` | 首页：Hero、工作室概览、精选项目、正在开发、工程实践、项目动态、工程流程 |
+| `/projects/` | 项目列表：Hero、项目概览、正在开发、全部项目（筛选与排序）、项目动态 |
+| `/projects/[slug]/` | 项目详情：Header、项目概览、核心功能、开发进度、技术架构、交付形态、关联工程、项目动态、设计文档 |
 | `/projects/[slug]/docs/[docId]/` | 公开设计文档（仅 `visibility: public`） |
 | `/engineering/` | 工程首页：工程体系、流程、模型、实践、规范与动态 |
 | `/engineering/[category]/` | 工程分类列表（`workflows` / `models` / `practices` / `standards`） |
@@ -124,25 +124,29 @@ npm run preview -- --port 4322
 框架只读取数据，不写入数据。数据仓库结构：
 
 ```
-profile.json                 品牌、作者、Hero、精选 slug、SEO
-works/index.json             作品 slug 列表（顺序即展示顺序）
-works/{slug}.json            作品元数据（封面、链接、文档索引等）
-progress.json                八阶段进度与 changelog
-skills.json                  能力与证据（可选）
-documents/{slug}/{doc-id}.md 设计文档正文
-engineering/index.json       工程分类、内容索引与精选标记（可选）
-engineering/updates/index.json 工程动态记录（可选）
-engineering/{category}/*.md  工程内容正文（workflows / models / practices / standards）
-images/                      封面、头像、OG 图
+profile.json                       品牌、作者、Hero、SEO
+projects/index.json                项目索引（顺序即展示顺序）
+projects/{slug}/project.json       项目详情（状态、阶段、功能、交付、关联工程、文档索引）
+projects/{slug}/changelog.json     项目开发日志（可选）
+projects/{slug}/documents/*.md     设计文档正文
+skills.json                        能力与证据（可选）
+engineering/index.json             工程分类、内容索引与精选标记（可选）
+engineering/updates/index.json     工程动态记录（可选）
+engineering/{category}/*.md        工程内容正文（workflows / models / practices / standards）
+images/projects/{slug}/cover.*     项目封面
+images/                            头像、OG 图
 ```
 
-- 所有 JSON 必须含 `"schemaVersion": "1.0"`，`slug` 仅允许小写字母、数字、连字符。
-- `private` 文档不会被请求、索引或生成路由。
+- 所有 JSON 必须含 `"schemaVersion"`；项目相关文件使用 `"2.0"`，其余模块保持 `"1.0"`；`slug` 仅允许小写字母、数字、连字符。
+- 项目状态共七态：`planning / developing / validating / delivered / running / iterating / archived`。
+- 项目阶段固定六段：`requirements / design / development / testing / delivery / iteration`；阶段状态为 `completed / in_progress / pending / skipped / not_applicable`，`applicable` 为 `false` 时只能是 `skipped` 或 `not_applicable`。
+- 阶段进度 = 已完成的适用阶段数 ÷ 全部适用阶段数，由 `src/lib/derive.ts` 的 `calcStageProgress` 计算，数据文件不存储百分比。
+- `private` 文档不会被请求、索引或生成路由；`private` 与 `unlisted` 项目不进入公开列表与路由。
 - 工程内容仅 `status: published` 进入列表、路由与动态；`path` 必须以所属分类目录开头（如 `models/project-lifecycle.md`）。
 - 工程正文中的相对图片路径以 `/images/engineering/` 为基准解析。
-- 构建期会校验：索引与作品文件双向一致、进度 key 与作品集合一致、封面/头像/架构图存在（HEAD 请求）。
+- 构建期会校验：索引与 project.json 双向一致、文档路径归属、关联工程存在、封面/头像/架构图存在（HEAD 请求）。
 - 数据拉取内置 6 路并发、10 秒超时、2 次重试与模块级缓存；失败信息统一输出「文件 / 字段 / 规则编号 / 原因」。
-- 百分比、最近更新时间、发布日志等派生值一律由 `src/lib/derive.ts` 计算，数据文件不存储。
+- 百分比、最近更新时间、项目统计与动态等派生值一律由 `src/lib/derive.ts` 计算，数据文件不存储。
 
 ## 设计与主题
 
@@ -175,7 +179,7 @@ images/                      封面、头像、OG 图
 | --- | --- |
 | `DATA_BASE 未设置` | 注入 `DATA_BASE` 后重试；构建守卫不会回退到线上地址 |
 | `ECONNREFUSED` / 请求超时 | 数据服务未启动或端口不一致，确认 `http://127.0.0.1:4321/profile.json` 可访问 |
-| 文档 404 | 检查 `works/{slug}.json` 的 `documents` 条目与 `documents/{slug}/{doc-id}.md` 是否对应且为 `public` |
+| 文档 404 | 检查 `projects/{slug}/project.json` 的 `documents` 条目与 `projects/{slug}/documents/{doc-id}.md` 是否对应且为 `public` |
 | 工程详情 404 | 检查 `engineering/index.json` 中条目的 `status` 是否为 `published`，`path` 是否与数据仓库文件一致 |
 | 图片校验失败（V-11） | JSON 引用的封面/头像路径在数据仓库中不存在 |
 | `npm run dev` 端口被占用 | 数据服务占用 4321，改用 `-- --port 4320` |
@@ -192,4 +196,4 @@ npm run validate:data
 npm run build
 ```
 
-要求：`check` 0 error / 0 warning；数据校验通过；全部页面构建成功（页面数量随数据仓库中的作品、公开文档与工程内容变化）。
+要求：`check` 0 error / 0 warning；数据校验通过；全部页面构建成功（页面数量随数据仓库中的项目、公开文档与工程内容变化）。

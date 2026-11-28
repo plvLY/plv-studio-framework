@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
-/** 当前契约版本；框架仅接受 1.x。 */
-export const SCHEMA_VERSION = '1.0';
+/** 当前契约版本；项目模块使用 2.0，其余模块保持 1.0。 */
+export const SCHEMA_VERSION = '2.0';
 
+/** 同时接受 1.x 与 2.x，便于不同模块分批升级。 */
 export const schemaVersionSchema = z
   .string()
-  .regex(/^1\.\d+$/, '仅支持 1.x 契约版本');
+  .regex(/^[12]\.\d+$/, '仅支持 1.x 或 2.x 契约版本');
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -62,50 +63,64 @@ export const imagePathSchema = z
   .string()
   .regex(/^\/images\/.+/, '图片路径需以 /images/ 开头');
 
+/** 项目状态：单一当前状态，独立于项目阶段。 */
 export const projectStatusSchema = z.enum([
-  'released',
-  'in-development',
-  'planned',
-  'archived',
-]);
-
-export const progressStatusSchema = z.enum([
-  'planned',
-  'in-progress',
-  'completed',
-  'archived',
-]);
-
-export const stageStatusSchema = z.enum(['planned', 'in-progress', 'completed']);
-
-export const STAGE_KEYS = [
   'planning',
+  'developing',
+  'validating',
+  'delivered',
+  'running',
+  'iterating',
+  'archived',
+]);
+
+/** 项目类型。 */
+export const projectTypeSchema = z.enum(['web', 'agent', 'tool', 'software', 'other']);
+
+/** 交付形态：项目最终以什么形式被使用。 */
+export const deliveryFormSchema = z.enum([
+  'web_deployment',
+  'local_application',
+  'agent_api',
+  'software_package',
+  'source_code',
+  'other',
+]);
+
+/** 阶段状态：允许显式表达跳过与不适用。 */
+export const stageStatusSchema = z.enum([
+  'completed',
+  'in_progress',
+  'pending',
+  'skipped',
+  'not_applicable',
+]);
+
+/** 六段固定阶段，顺序不可变。 */
+export const STAGE_KEYS = [
   'requirements',
   'design',
-  'architecture',
   'development',
   'testing',
-  'deployment',
-  'operations',
+  'delivery',
+  'iteration',
 ] as const;
 
 export type StageKey = (typeof STAGE_KEYS)[number];
 
 export const stageKeySchema = z.enum(STAGE_KEYS);
 
-export const STAGES: ReadonlyArray<{ stage: number; key: StageKey; name: string }> = [
-  { stage: 1, key: 'planning', name: '产品规划' },
-  { stage: 2, key: 'requirements', name: '需求分析' },
-  { stage: 3, key: 'design', name: '产品设计' },
-  { stage: 4, key: 'architecture', name: '系统架构与技术设计' },
-  { stage: 5, key: 'development', name: '开发实施' },
-  { stage: 6, key: 'testing', name: '测试与质量保障' },
-  { stage: 7, key: 'deployment', name: '部署与发布' },
-  { stage: 8, key: 'operations', name: '运行与持续迭代' },
+export const STAGES: ReadonlyArray<{ id: StageKey; name: string }> = [
+  { id: 'requirements', name: '需求分析' },
+  { id: 'design', name: '方案设计' },
+  { id: 'development', name: '开发实现' },
+  { id: 'testing', name: '测试验证' },
+  { id: 'delivery', name: '交付验收' },
+  { id: 'iteration', name: '运行与迭代' },
 ];
 
 export function stageNameOf(key: StageKey): string {
-  return STAGES.find((stage) => stage.key === key)?.name ?? key;
+  return STAGES.find((stage) => stage.id === key)?.name ?? key;
 }
 
 export const linkTypeSchema = z.enum(['live', 'repo', 'doc', 'design', 'download']);
@@ -116,17 +131,28 @@ export const linkSchema = z.strictObject({
   url: httpsUrlSchema,
 });
 
-/** 阶段内的链接只要求 label + https 地址。 */
-export const stageLinkSchema = z.strictObject({
+/** 交付入口只要求 label + https 地址。 */
+export const entryLinkSchema = z.strictObject({
   label: nonEmptyString,
   url: httpsUrlSchema,
 });
 
-export const visibilitySchema = z.enum(['public', 'private']);
+export const visibilitySchema = z.enum(['public', 'private', 'unlisted']);
 
 export const themeModeSchema = z.enum(['light', 'dark', 'system']);
 
 export const evidenceTypeSchema = z.enum(['case', 'doc', 'repo', 'release']);
+
+/** 项目动态类型。 */
+export const changelogTypeSchema = z.enum([
+  'project-start',
+  'stage-completed',
+  'feature-release',
+  'version-update',
+  'architecture-change',
+  'delivery',
+  'issue-resolved',
+]);
 
 export const SKILL_TAB_KEYS = ['backend', 'frontend', 'ai', 'engineering'] as const;
 
@@ -135,7 +161,10 @@ export type SkillTabKey = (typeof SKILL_TAB_KEYS)[number];
 export const skillTabKeySchema = z.enum(SKILL_TAB_KEYS);
 
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
+export type ProjectType = z.infer<typeof projectTypeSchema>;
+export type DeliveryForm = z.infer<typeof deliveryFormSchema>;
 export type StageStatus = z.infer<typeof stageStatusSchema>;
 export type LinkType = z.infer<typeof linkTypeSchema>;
 export type Visibility = z.infer<typeof visibilitySchema>;
 export type ThemeMode = z.infer<typeof themeModeSchema>;
+export type ChangelogType = z.infer<typeof changelogTypeSchema>;

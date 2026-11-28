@@ -76,7 +76,7 @@ function resolveImageUrl(src: string, imageBasePath: string): string {
 export async function renderMarkdown(
   body: string,
   slug: string,
-  imageBasePath = `/images/works/${slug}`,
+  imageBasePath = `/images/projects/${slug}`,
 ): Promise<RenderedMarkdown> {
   const processor = await getProcessor();
 

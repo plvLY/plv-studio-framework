@@ -4,13 +4,15 @@ import type { DocumentMeta } from '../../lib/contracts';
 interface Props {
   document: DocumentMeta;
   href: string;
+  /** 阶段名称；阶段 id 已由数据契约固定，这里只负责展示。 */
+  stageName?: string;
 }
 
-const { document, href } = Astro.props;
+const { document, href, stageName } = Astro.props;
 ---
 
 <article class="document-card">
-  <p class="document-card__stage">阶段 {document.stage}</p>
+  <p class="document-card__stage">{stageName ?? document.stage}</p>
   <h3 class="document-card__title">
     <a class="document-card__link" href={href}>{document.title}</a>
   </h3>

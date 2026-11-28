@@ -1,0 +1,65 @@
+---
+import type { ProjectFeature } from '../../lib/contracts';
+
+interface Props {
+  features: readonly ProjectFeature[];
+}
+
+const { features } = Astro.props;
+---
+
+<ol class="project-features">
+  {
+    features.map((feature, index) => (
+      <li class="project-features__item">
+        <span class="project-features__index">{String(index + 1).padStart(2, '0')}.</span>
+        <div class="project-features__body">
+          <h3 class="project-features__title">{feature.title}</h3>
+          <p class="project-features__summary">{feature.summary}</p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .project-features {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-features__item {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .project-features__item:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .project-features__index {
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-features__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-features__summary {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.8;
+  }
+</style>

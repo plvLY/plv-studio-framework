@@ -1,0 +1,117 @@
+---
+import type { Project, ProjectType } from '../../lib/contracts';
+import ProjectFilters from './ProjectFilters.astro';
+import ProjectTable from './ProjectTable.astro';
+
+interface Props {
+  projects: readonly Project[];
+}
+
+const { projects } = Astro.props;
+
+// 类型筛选按项目实际出现的情况生成，不预设空分类。
+const types = Array.from(new Set(projects.map((project) => project.type))) as ProjectType[];
+---
+
+<div class="project-collection" data-project-collection>
+  <ProjectFilters types={types} />
+  <ProjectTable projects={projects} />
+</div>
+
+<script>
+  // 客户端筛选与排序：整页渲染全部项目，切换条件不刷新页面。
+  const collection = document.querySelector<HTMLElement>('[data-project-collection]');
+
+  if (collection) {
+    const list = collection.querySelector<HTMLElement>('[data-project-list]');
+    const empty = collection.querySelector<HTMLElement>('[data-project-empty]');
+    const count = collection.querySelector<HTMLElement>('[data-filter-count]');
+    const items = Array.from(
+      collection.querySelectorAll<HTMLElement>('[data-project-item]'),
+    );
+
+    const state = { status: 'all', type: 'all', sort: 'updated-desc' };
+
+    const apply = () => {
+      let visible = 0;
+
+      items.forEach((item) => {
+        const groups = (item.dataset.groups ?? '').split(' ');
+        const matchStatus = state.status === 'all' || groups.includes(state.status);
+        const matchType = state.type === 'all' || item.dataset.type === state.type;
+        const shown = matchStatus && matchType;
+
+        item.hidden = !shown;
+
+        if (shown) {
+          visible += 1;
+        }
+      });
+
+      const sorted = items.slice().sort((left, right) => {
+        if (state.sort === 'updated-asc') {
+          return (left.dataset.updated ?? '').localeCompare(right.dataset.updated ?? '');
+        }
+
+        if (state.sort === 'title') {
+          return (left.dataset.title ?? '').localeCompare(right.dataset.title ?? '');
+        }
+
+        return (right.dataset.updated ?? '').localeCompare(left.dataset.updated ?? '');
+      });
+
+      sorted.forEach((item) => {
+        list?.append(item);
+      });
+
+      if (empty) {
+        empty.hidden = visible > 0;
+      }
+
+      if (count) {
+        count.textContent = `显示 ${visible} / ${items.length} 个项目`;
+      }
+    };
+
+    collection.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const group = button.dataset.filter;
+        const value = button.dataset.value ?? 'all';
+
+        if (group === 'status') {
+          state.status = value;
+        } else if (group === 'type') {
+          state.type = value;
+        }
+
+        collection
+          .querySelectorAll<HTMLButtonElement>(`[data-filter="${group}"]`)
+          .forEach((option) => {
+            option.setAttribute('aria-pressed', option === button ? 'true' : 'false');
+          });
+
+        apply();
+      });
+    });
+
+    collection.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.sort = button.dataset.sort ?? 'updated-desc';
+
+        collection.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((option) => {
+          option.setAttribute('aria-pressed', option === button ? 'true' : 'false');
+        });
+
+        apply();
+      });
+    });
+
+    apply();
+  }
+</script>
+
+<style>
+  .project-collection {
+    display: grid;
+  }
+</style>

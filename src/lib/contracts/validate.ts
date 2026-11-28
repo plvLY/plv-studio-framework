@@ -1,114 +1,157 @@
 import { DataContractError } from './errors';
+import type { EngineeringIndex } from './engineering';
 import type { Profile } from './profile';
-import type { Progress } from './progress';
-import type { Work, WorksIndex } from './work';
+import type { Project, ProjectChangelog, ProjectsIndex } from './project';
 
 export interface DataBundle {
   profile: Profile;
-  index: WorksIndex;
-  works: Record<string, Work>;
-  progress: Progress;
+  index: ProjectsIndex;
+  projects: Record<string, Project>;
+  changelogs: Record<string, ProjectChangelog>;
+  engineering: EngineeringIndex | null;
 }
 
 /**
- * 跨文件校验：作品索引、进度、精选等引用完整性。
+ * 跨文件校验：项目索引、详情、动态、精选与关联工程的引用完整性。
  * 返回 warn 列表；error 直接抛出。
  */
 export function validateBundle(bundle: DataBundle): string[] {
   const warnings: string[] = [];
-  const indexSlugs = bundle.index.slugs;
-  const workSlugs = Object.keys(bundle.works);
-  const progressSlugs = Object.keys(bundle.progress.projects);
+  const indexSlugs = bundle.index.projects.map((project) => project.slug);
+  const projectSlugs = Object.keys(bundle.projects);
 
-  // V-04：index 与 works 文件双向一一对应
+  // V-04：索引与 project.json 双向一一对应
   indexSlugs.forEach((slug) => {
-    if (!bundle.works[slug]) {
+    if (!bundle.projects[slug]) {
       throw new DataContractError(
-        'works/index.json',
-        `slugs.${slug}`,
+        'projects/index.json',
+        `projects.${slug}`,
         'V-04',
-        `作品 ${slug} 缺少 works/${slug}.json`,
+        `项目 ${slug} 缺少 projects/${slug}/project.json`,
       );
     }
   });
 
-  workSlugs.forEach((slug) => {
-    const work = bundle.works[slug];
+  projectSlugs.forEach((slug) => {
+    const project = bundle.projects[slug];
 
     if (!indexSlugs.includes(slug)) {
       throw new DataContractError(
-        'works/index.json',
-        'slugs',
+        'projects/index.json',
+        'projects',
         'V-04',
-        `works/${slug}.json 未登记在 works/index.json`,
+        `projects/${slug}/project.json 未登记在 projects/index.json`,
       );
     }
 
-    if (!work || work.slug !== slug) {
+    if (!project || project.slug !== slug) {
       throw new DataContractError(
-        `works/${slug}.json`,
+        `projects/${slug}/project.json`,
         'slug',
         'V-03',
-        `works/${slug}.json 的 slug 必须与文件名一致`,
+        `projects/${slug}/project.json 的 slug 必须与目录名一致`,
       );
     }
   });
 
-  // V-05：进度 key 与作品集合一致
-  progressSlugs.forEach((slug) => {
+  // V-05：动态文件与项目集合一致
+  Object.keys(bundle.changelogs).forEach((slug) => {
     if (!indexSlugs.includes(slug)) {
       throw new DataContractError(
-        'progress.json',
+        'projects/index.json',
         `projects.${slug}`,
         'V-05',
-        `进度记录 ${slug} 不在 works/index.json 中`,
+        `项目动态 ${slug} 不在 projects/index.json 中`,
       );
     }
   });
 
-  indexSlugs.forEach((slug) => {
-    if (!bundle.progress.projects[slug]) {
-      throw new DataContractError(
-        'progress.json',
-        `projects.${slug}`,
-        'V-05',
-        `作品 ${slug} 缺少进度记录`,
-      );
+  // V-14 / V-17：精选项目存在性与数量
+  const featuredSlugs = bundle.index.projects
+    .filter((project) => project.featured)
+    .map((project) => project.slug);
+
+  featuredSlugs.forEach((slug) => {
+    if (!bundle.projects[slug]) {
+      warnings.push(`V-14 projects/index.json: 精选项目 ${slug} 不存在，已跳过`);
     }
   });
 
-  // V-14 / V-17：精选作品存在性与数量
-  bundle.profile.home.featuredSlugs.forEach((slug) => {
-    if (!indexSlugs.includes(slug)) {
-      warnings.push(`V-14 profile.json: 精选作品 ${slug} 不存在，已跳过`);
-    }
-  });
-
-  if (bundle.profile.home.featuredSlugs.length > 3) {
-    warnings.push('V-17 profile.json: 精选作品超过 3 个，仅展示前 3 个');
+  if (featuredSlugs.length > 3) {
+    warnings.push('V-17 projects/index.json: 精选项目超过 3 个，仅展示前 3 个');
   }
 
-  indexSlugs.forEach((slug) => {
-    const work = bundle.works[slug];
-    const project = bundle.progress.projects[slug];
+  bundle.index.projects.forEach((item) => {
+    const project = bundle.projects[item.slug];
 
-    if (!work || !project) {
+    if (!project) {
       return;
     }
 
-    // V-16
-    if (work.status === 'released' && !work.releaseDate) {
-      warnings.push(`V-16 works/${slug}.json: status=released 但 releaseDate 为 null`);
+    // V-18：索引与详情的关键字段保持一致
+    if (project.status !== item.status) {
+      warnings.push(
+        `V-18 projects/${item.slug}/project.json: status 与索引不一致（${project.status} / ${item.status}）`,
+      );
     }
 
-    // V-15
-    project.stages.forEach((stage, index) => {
-      if (stage.status !== 'planned' && stage.summary.trim() === '') {
+    if (project.type !== item.type) {
+      warnings.push(
+        `V-18 projects/${item.slug}/project.json: type 与索引不一致（${project.type} / ${item.type}）`,
+      );
+    }
+
+    if (project.summary !== item.summary) {
+      warnings.push(`V-18 projects/${item.slug}/project.json: summary 与索引不一致`);
+    }
+
+    if (project.updatedAt !== item.updatedAt) {
+      warnings.push(
+        `V-18 projects/${item.slug}/project.json: updatedAt 与索引不一致（${project.updatedAt} / ${item.updatedAt}）`,
+      );
+    }
+
+    if (project.featured !== item.featured) {
+      warnings.push(`V-18 projects/${item.slug}/project.json: featured 与索引不一致`);
+    }
+
+    if (project.order !== item.order) {
+      warnings.push(`V-18 projects/${item.slug}/project.json: order 与索引不一致`);
+    }
+
+    // V-16：已交付与运行中的项目必须有交付日期
+    if ((project.status === 'delivered' || project.status === 'running') && !project.releasedAt) {
+      warnings.push(
+        `V-16 projects/${item.slug}/project.json: status=${project.status} 但 releasedAt 为 null`,
+      );
+    }
+
+    // V-15：已开始阶段必须写明结论
+    project.stages.forEach((stage) => {
+      if (stage.status === 'in_progress' && stage.summary.trim() === '') {
         warnings.push(
-          `V-15 progress.json: ${slug} 阶段 ${index + 1} 已开始但 summary 为空`,
+          `V-15 projects/${item.slug}/project.json: 阶段 ${stage.id} 已开始但 summary 为空`,
         );
       }
     });
+
+    // V-19：关联工程必须存在于工程索引
+    if (bundle.engineering) {
+      project.engineeringRefs.forEach((ref, position) => {
+        const exists = bundle.engineering?.items.some(
+          (item) => item.category === ref.category && item.id === ref.id,
+        );
+
+        if (!exists) {
+          throw new DataContractError(
+            `projects/${item.slug}/project.json`,
+            `engineeringRefs.${position}`,
+            'V-19',
+            `关联工程 ${ref.category}/${ref.id} 不存在或不是 published 状态`,
+          );
+        }
+      });
+    }
   });
 
   return warnings;

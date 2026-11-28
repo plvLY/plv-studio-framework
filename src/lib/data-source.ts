@@ -6,20 +6,20 @@ import {
   engineeringUpdatesSchema,
   parseContract,
   profileSchema,
-  progressSchema,
+  projectChangelogSchema,
+  projectSchema,
+  projectsIndexSchema,
   skillsSchema,
   validateBundle,
-  workSchema,
-  worksIndexSchema,
   type DocumentMeta,
   type EngineeringIndex,
   type EngineeringItem,
   type EngineeringUpdate,
   type Profile,
-  type Progress,
+  type Project,
+  type ProjectChangelog,
+  type ProjectsIndex,
   type Skills,
-  type Work,
-  type WorksIndex,
 } from './contracts';
 
 /** 单请求超时时间（毫秒）。 */
@@ -49,7 +49,7 @@ export class DataSourceError extends Error {
 }
 
 export interface LoadedDocument {
-  /** 文档元信息，全部来自 works/{slug}.json，不依赖 Markdown 头部。 */
+  /** 文档元信息，全部来自 projects/{slug}/project.json，不依赖 Markdown 头部。 */
   meta: DocumentMeta;
   body: string;
 }
@@ -63,15 +63,15 @@ export interface EngineeringData {
 
 export interface SiteData {
   profile: Profile;
-  index: WorksIndex;
-  works: Record<string, Work>;
-  progress: Progress;
+  index: ProjectsIndex;
+  projects: Record<string, Project>;
+  changelogs: Record<string, ProjectChangelog>;
   skills: Skills | null;
   /** 工程内容；数据仓库未提供 /engineering/index.json 时为 null。 */
   engineering: EngineeringData | null;
-  /** 每个作品的公开文档，按 order 升序。 */
+  /** 每个项目的公开文档，按 order 升序。 */
   documents: Record<string, LoadedDocument[]>;
-  /** 不阻断构建的契约告警（V-14 ~ V-17）。 */
+  /** 不阻断构建的契约告警（V-14 ~ V-18）。 */
   warnings: string[];
 }
 
@@ -322,15 +322,13 @@ async function checkImage(path: string, file: string, fieldPath: string): Promis
 async function loadSiteDataInternal(): Promise<SiteData> {
   resolveDataBase();
 
-  const [profile, index, progress, skills, engineeringIndex, engineeringUpdates] =
-    await Promise.all([
-      loadJson('/profile.json', profileSchema),
-      loadJson('/works/index.json', worksIndexSchema),
-      loadJson('/progress.json', progressSchema),
-      loadOptionalJson('/skills.json', skillsSchema),
-      loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
-      loadOptionalJson('/engineering/updates/index.json', engineeringUpdatesSchema),
-    ]);
+  const [profile, index, skills, engineeringIndex, engineeringUpdates] = await Promise.all([
+    loadJson('/profile.json', profileSchema),
+    loadJson('/projects/index.json', projectsIndexSchema),
+    loadOptionalJson('/skills.json', skillsSchema),
+    loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
+    loadOptionalJson('/engineering/updates/index.json', engineeringUpdatesSchema),
+  ]);
 
   const engineering: EngineeringData | null = engineeringIndex
     ? {
@@ -345,33 +343,50 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       }
     : null;
 
-  const works: Record<string, Work> = {};
+  const projects: Record<string, Project> = {};
+  const changelogs: Record<string, ProjectChangelog> = {};
 
   await Promise.all(
-    index.slugs.map(async (slug) => {
-      works[slug] = await loadJson(`/works/${slug}.json`, workSchema);
+    index.projects.map(async (item) => {
+      const [project, changelog] = await Promise.all([
+        loadJson(`/projects/${item.slug}/project.json`, projectSchema),
+        loadOptionalJson(`/projects/${item.slug}/changelog.json`, projectChangelogSchema),
+      ]);
+
+      projects[item.slug] = project;
+
+      if (changelog) {
+        changelogs[item.slug] = changelog;
+      }
     }),
   );
 
-  const warnings = validateBundle({ profile, index, works, progress });
+  const warnings = validateBundle({
+    profile,
+    index,
+    projects,
+    changelogs,
+    engineering: engineering?.index ?? null,
+  });
+
   const documents: Record<string, LoadedDocument[]> = {};
 
   await Promise.all(
-    index.slugs.map(async (slug) => {
-      const work = works[slug];
+    index.projects.map(async (item) => {
+      const project = projects[item.slug];
 
-      if (!work) {
+      if (!project) {
         return;
       }
 
       // private 文档不请求正文，也不参与索引与路由。
-      const visible = work.documents
+      const visible = project.documents
         .filter((meta) => meta.visibility === 'public')
         .sort((left, right) => left.order - right.order);
 
       const loaded = await Promise.all(visible.map((meta) => loadDocument(meta)));
 
-      documents[slug] = loaded;
+      documents[item.slug] = loaded;
     }),
   );
 
@@ -383,25 +398,29 @@ async function loadSiteDataInternal(): Promise<SiteData> {
     imageChecks.push(checkImage(profile.author.avatar, 'profile.json', 'author.avatar'));
   }
 
-  index.slugs.forEach((slug) => {
-    const work = works[slug];
+  index.projects.forEach((item) => {
+    const project = projects[item.slug];
 
-    if (!work) {
+    if (!project) {
       return;
     }
 
-    imageChecks.push(checkImage(work.cover, `works/${slug}.json`, 'cover'));
+    imageChecks.push(checkImage(project.cover, `projects/${item.slug}/project.json`, 'cover'));
 
-    if (work.architecture.diagram.kind === 'image') {
+    if (project.architecture.diagram.kind === 'image') {
       imageChecks.push(
-        checkImage(work.architecture.diagram.src, `works/${slug}.json`, 'architecture.diagram.src'),
+        checkImage(
+          project.architecture.diagram.src,
+          `projects/${item.slug}/project.json`,
+          'architecture.diagram.src',
+        ),
       );
     }
   });
 
   await Promise.all(imageChecks);
 
-  return { profile, index, works, progress, skills, engineering, documents, warnings };
+  return { profile, index, projects, changelogs, skills, engineering, documents, warnings };
 }
 
 let siteDataPromise: Promise<SiteData> | null = null;
@@ -434,28 +453,43 @@ export function getDataUrl(path: string): string {
   return `${resolveDataBase()}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-export async function getWorkSlugs(): Promise<string[]> {
-  return (await loadSiteData()).index.slugs;
+/** 公开项目的 slug 列表（按索引顺序）；private 与 unlisted 不进入公开列表。 */
+export async function getProjectSlugs(): Promise<string[]> {
+  const data = await loadSiteData();
+
+  return data.index.projects
+    .filter((item) => item.visibility === 'public')
+    .map((item) => item.slug);
 }
 
-export async function getWork(slug: string): Promise<Work> {
+export async function getProject(slug: string): Promise<Project> {
   const data = await loadSiteData();
-  const work = data.works[slug];
+  const project = data.projects[slug];
 
-  if (!work) {
+  if (!project) {
     throw new DataSourceError(
-      'works/index.json',
-      'slugs',
+      'projects/index.json',
+      'projects',
       'V-04',
-      `作品 ${slug} 未在 works/index.json 中登记`,
+      `项目 ${slug} 未在 projects/index.json 中登记`,
     );
   }
 
-  return work;
+  return project;
 }
 
-export async function getProgress(): Promise<Progress> {
-  return (await loadSiteData()).progress;
+export async function getProjects(): Promise<Project[]> {
+  const data = await loadSiteData();
+
+  return data.index.projects
+    .filter((item) => item.visibility === 'public')
+    .map((item) => data.projects[item.slug])
+    .filter((project): project is Project => Boolean(project));
+}
+
+export async function getProjectChangelog(slug: string): Promise<ProjectChangelog | null> {
+  const data = await loadSiteData();
+  return data.changelogs[slug] ?? null;
 }
 
 export async function getSkills(): Promise<Skills | null> {
@@ -495,46 +529,48 @@ export async function getEngineeringDocument(
   return { item, body: stripFrontmatter(raw) };
 }
 
-/** 返回指定作品的公开文档索引（已按 order 升序）。 */
+/** 返回指定项目的公开文档索引（已按 order 升序）。 */
 export async function getDocumentIndex(slug: string): Promise<DocumentMeta[]> {
   const data = await loadSiteData();
   const documents = data.documents[slug];
 
   if (!documents) {
-    throw new DataSourceError(`works/${slug}.json`, 'slug', 'V-04', `作品 ${slug} 不存在`);
+    throw new DataSourceError(`projects/${slug}/project.json`, 'slug', 'V-04', `项目 ${slug} 不存在`);
   }
 
   return documents.map((document) => document.meta);
 }
 
 /** 返回公开文档的元信息与 Markdown 正文。 */
-export async function getDocument(slug: string, docId: string): Promise<LoadedDocument> {
-  const data = await loadSiteData();
-  const document = data.documents[slug]?.find((item) => item.meta.id === docId);
+export async function getDocument(
+  slug: string,
+  docId: string,
+): Promise<{ meta: DocumentMeta; body: string }> {
+  const documents = await getDocumentIndex(slug);
+  const meta = documents.find((document) => document.id === docId);
 
-  if (!document) {
+  if (!meta) {
     throw new DataSourceError(
-      `documents/${slug}/${docId}.md`,
-      'id',
-      'V-10',
-      `文档 ${slug}/${docId} 不存在或不是公开文档`,
+      `projects/${slug}/project.json`,
+      `documents.${docId}`,
+      'V-05',
+      `项目 ${slug} 不存在公开文档 ${docId}`,
     );
   }
 
-  return document;
-}
+  const raw = await fetchTextRaw(meta.file);
 
-/** 统一格式化数据加载错误，供构建日志与 validate:data 使用。 */
-export function formatDataError(error: unknown): string {
-  if (error instanceof DataContractError || error instanceof DataSourceError) {
-    return [
-      '数据校验失败',
-      `  文件：${error.file}`,
-      `  字段：${error.fieldPath}`,
-      `  规则：${error.rule}`,
-      `  原因：${error.message}`,
-    ].join('\n');
+  if (raw === MISSING) {
+    throw new DataSourceError(meta.file, 'file', 'V-10', `${meta.file} 不存在（404）`);
   }
 
-  return `数据校验失败\n  原因：${errorMessage(error)}`;
+  return { meta, body: stripFrontmatter(raw) };
+}
+
+export function formatDataError(error: unknown): string {
+  if (error instanceof DataSourceError || error instanceof DataContractError) {
+    return `[${error.rule}] ${error.file} → ${error.fieldPath}：${error.message}`;
+  }
+
+  return error instanceof Error ? error.message : String(error);
 }

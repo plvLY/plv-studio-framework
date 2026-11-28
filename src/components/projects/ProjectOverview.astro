@@ -1,0 +1,93 @@
+---
+import type { ProjectStats } from '../../lib/derive';
+
+interface Props {
+  stats: ProjectStats;
+}
+
+const { stats } = Astro.props;
+
+const items = [
+  { label: '项目总数', value: stats.total, unit: '个' },
+  { label: '开发中', value: stats.developing, unit: '个' },
+  { label: '已交付', value: stats.delivered, unit: '个' },
+  { label: '持续迭代', value: stats.iterating, unit: '个' },
+];
+---
+
+<dl class="project-overview">
+  {
+    items.map((item) => (
+      <div class="project-overview__item">
+        <dt class="project-overview__label">{item.label}</dt>
+        <dd class="project-overview__value">
+          {String(item.value).padStart(2, '0')}
+          <span class="project-overview__unit">{item.unit}</span>
+        </dd>
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  .project-overview {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-border);
+  }
+
+  .project-overview__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-6);
+    background: var(--color-surface-raised);
+  }
+
+  .project-overview__label {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.04em;
+  }
+
+  .project-overview__value {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-overview__unit {
+    margin-left: 4px;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    letter-spacing: 0;
+  }
+
+  @media (max-width: 63.999rem) {
+    .project-overview {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .project-overview__item {
+      gap: var(--space-1);
+      padding: var(--space-4);
+    }
+
+    .project-overview__value {
+      font-size: var(--font-size-2xl);
+    }
+  }
+</style>

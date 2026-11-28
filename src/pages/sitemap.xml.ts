@@ -3,9 +3,8 @@ import {
   getDocumentIndex,
   getEngineering,
   getProfile,
-  getProgress,
-  getWork,
-  getWorkSlugs,
+  getProject,
+  getProjectSlugs,
 } from '../lib/data-source';
 import { deriveRecentUpdate } from '../lib/derive';
 
@@ -21,39 +20,41 @@ const latest = (values: Array<string | undefined>) =>
   values.filter((value): value is string => Boolean(value)).sort((left, right) => right.localeCompare(left))[0];
 
 export const GET: APIRoute = async () => {
-  const [profile, slugs, progress, engineering] = await Promise.all([
+  const [profile, slugs, engineering] = await Promise.all([
     getProfile(),
-    getWorkSlugs(),
-    getProgress(),
+    getProjectSlugs(),
     getEngineering(),
   ]);
 
   const base = profile.seo.siteUrl.replace(/\/+$/, '');
   const entries: SitemapEntry[] = [];
 
-  const workData = await Promise.all(
+  const projectData = await Promise.all(
     slugs.map(async (slug) => {
-      const [work, documents] = await Promise.all([getWork(slug), getDocumentIndex(slug)]);
+      const [project, documents] = await Promise.all([
+        getProject(slug),
+        getDocumentIndex(slug),
+      ]);
+
       return {
         slug,
-        work,
+        project,
         documents,
-        lastmod: deriveRecentUpdate(work, progress.projects[slug], documents),
+        lastmod: deriveRecentUpdate(project, null, documents),
       };
     }),
   );
 
   const allLastmod = latest([
-    ...workData.map((item) => item.lastmod),
-    ...workData.flatMap((item) => item.documents.map((document) => document.date)),
-    progress.updatedAt.slice(0, 10),
+    ...projectData.map((item) => item.lastmod),
+    ...projectData.flatMap((item) => item.documents.map((document) => document.date)),
   ]);
 
   entries.push({ path: '/', lastmod: allLastmod });
   entries.push({ path: '/projects/', lastmod: allLastmod });
   entries.push({ path: '/about/', lastmod: allLastmod });
 
-  workData.forEach((item) => {
+  projectData.forEach((item) => {
     entries.push({ path: `/projects/${item.slug}/`, lastmod: item.lastmod });
 
     item.documents.forEach((document) => {

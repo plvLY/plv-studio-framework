@@ -1,20 +1,22 @@
 ---
-import type { LiveStats as Stats } from '../../lib/derive';
+import type { ProjectStats } from '../../lib/derive';
 
 interface Props {
-  stats: Stats;
+  stats: ProjectStats;
+  publicDocuments: number;
+  recentUpdate: string | null;
 }
 
-const { stats } = Astro.props;
+const { stats, publicDocuments, recentUpdate } = Astro.props;
+
 const items = [
-  { label: '公开作品', value: String(stats.works), unit: '个', date: null },
-  { label: '已完成阶段', value: String(stats.completedStages), unit: '个', date: null },
-  { label: '设计文档', value: String(stats.publicDocuments), unit: '份', date: null },
+  { label: '公开项目', value: String(stats.total), unit: '个', date: null },
+  { label: '设计文档', value: String(publicDocuments), unit: '份', date: null },
   {
     label: '最近更新',
-    value: stats.recentUpdate ? stats.recentUpdate.slice(5).replace('-', '.') : '—',
+    value: recentUpdate ? recentUpdate.slice(5).replace('-', '.') : '—',
     unit: '',
-    date: stats.recentUpdate,
+    date: recentUpdate,
   },
 ];
 ---
@@ -42,7 +44,7 @@ const items = [
 <style>
   .live-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1px;
     margin: 0;
     border: var(--border-width) solid var(--color-border);
@@ -90,7 +92,7 @@ const items = [
 
   @media (max-width: 63.999rem) {
     .live-stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 

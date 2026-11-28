@@ -1,0 +1,76 @@
+---
+import type { StageProgressInfo } from '../../lib/derive';
+
+interface Props {
+  progress: StageProgressInfo;
+  /** 进度条下方的补充说明。 */
+  note?: string;
+}
+
+const { progress, note } = Astro.props;
+---
+
+<div class="project-progress">
+  <div class="project-progress__meta">
+    <span class="project-progress__label">阶段进度</span>
+    <span class="project-progress__value">{progress.percent}%</span>
+  </div>
+
+  <div
+    class="project-progress__track"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={progress.percent}
+    aria-label={`阶段进度 ${progress.percent}%`}
+  >
+    <div class="project-progress__fill" style={`width: ${progress.percent}%`}></div>
+  </div>
+
+  <p class="project-progress__note">
+    已完成 {progress.completed} / {progress.applicable} 个适用阶段
+    {note ? ` · ${note}` : ''}
+  </p>
+</div>
+
+<style>
+  .project-progress {
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+  }
+
+  .project-progress__meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .project-progress__value {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-progress__track {
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-xs);
+    background: var(--color-border);
+  }
+
+  .project-progress__fill {
+    height: 100%;
+    border-radius: var(--radius-xs);
+    background: var(--color-brand);
+  }
+
+  .project-progress__note {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+</style>

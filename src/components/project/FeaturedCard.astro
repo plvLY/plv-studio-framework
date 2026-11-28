@@ -1,25 +1,25 @@
 ---
-import type { Work } from '../../lib/contracts';
-import StatusBadge from '../ui/StatusBadge.astro';
+import type { Project } from '../../lib/contracts';
+import ProjectStatusBadge from '../projects/ProjectStatusBadge.astro';
 import TechBadge from '../ui/TechBadge.astro';
 
 interface Props {
-  work: Work;
+  project: Project;
   href: string;
   coverUrl: string;
   /** 主推项目编号，例如 01。 */
   index?: string;
 }
 
-const { work, href, coverUrl, index } = Astro.props;
-const tags = work.techStack.slice(0, 4);
+const { project, href, coverUrl, index } = Astro.props;
+const tags = project.techStack.slice(0, 4);
 ---
 
 <article class="featured-card">
   <div class="featured-card__cover">
     <img
       src={coverUrl}
-      alt={work.coverAlt}
+      alt={project.coverAlt}
       width="1280"
       height="720"
       loading="lazy"
@@ -30,13 +30,13 @@ const tags = work.techStack.slice(0, 4);
   <div class="featured-card__body">
     <div class="featured-card__meta">
       {index && <span class="featured-card__index">{index}</span>}
-      <StatusBadge kind="project" status={work.status} />
+      <ProjectStatusBadge status={project.status} />
     </div>
 
     <h3 class="featured-card__title">
-      <a class="featured-card__link" href={href}>{work.title}</a>
+      <a class="featured-card__link" href={href}>{project.title}</a>
     </h3>
-    <p class="featured-card__summary">{work.summary}</p>
+    <p class="featured-card__summary">{project.summary}</p>
 
     <div class="featured-card__footer">
       <ul class="featured-card__tags" aria-label="技术栈">

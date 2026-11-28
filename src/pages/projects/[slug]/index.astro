@@ -4,187 +4,202 @@ import {
   getDataUrl,
   getDocumentIndex,
   getProfile,
-  getProgress,
-  getWork,
-  getWorkSlugs,
+  getProject,
+  getProjectChangelog,
+  getProjectSlugs,
+  loadSiteData,
 } from '../../../lib/data-source';
-import { calcPercent, deriveJourney } from '../../../lib/derive';
-import { STAGE_STATUS_LABELS } from '../../../lib/constants';
+import { deriveJourney, stageProgressOf } from '../../../lib/derive';
+import { stageNameOf } from '../../../lib/constants';
 import Breadcrumb from '../../../components/project/Breadcrumb.astro';
-import StarSection from '../../../components/project/StarSection.astro';
-import ArchitectureSection from '../../../components/project/ArchitectureSection.astro';
-import AcceptanceSection from '../../../components/project/AcceptanceSection.astro';
-import DetailAside from '../../../components/project/DetailAside.astro';
-import StatusBadge from '../../../components/ui/StatusBadge.astro';
-import TechBadge from '../../../components/ui/TechBadge.astro';
+import ProjectDetailHeader from '../../../components/projects/ProjectDetailHeader.astro';
+import ProjectFeatures from '../../../components/projects/ProjectFeatures.astro';
+import ProjectStageTimeline from '../../../components/projects/ProjectStageTimeline.astro';
+import ProjectProgress from '../../../components/projects/ProjectProgress.astro';
+import ProjectArchitecture from '../../../components/projects/ProjectArchitecture.astro';
+import ProjectDelivery from '../../../components/projects/ProjectDelivery.astro';
+import RelatedEngineering from '../../../components/projects/RelatedEngineering.astro';
+import ProjectChangelog from '../../../components/projects/ProjectChangelog.astro';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
-import StageTimeline from '../../../components/progress/StageTimeline.astro';
 import DocumentCard from '../../../components/docs/DocumentCard.astro';
+import DocToc from '../../../components/docs/DocToc.astro';
 
 export async function getStaticPaths() {
-  const slugs = await getWorkSlugs();
+  const slugs = await getProjectSlugs();
   return slugs.map((slug) => ({ params: { slug } }));
 }
 
 const slug = Astro.params.slug;
 
 if (!slug) {
-  throw new Error('缺少作品 slug');
+  throw new Error('缺少项目 slug');
 }
 
-const [work, profile, progress, documents] = await Promise.all([
-  getWork(slug),
+const [project, profile, changelog, documents, data] = await Promise.all([
+  getProject(slug),
   getProfile(),
-  getProgress(),
+  getProjectChangelog(slug),
   getDocumentIndex(slug),
+  loadSiteData(),
 ]);
 
-const project = progress.projects[slug];
-
-if (!project) {
-  throw new Error(`作品 ${slug} 缺少进度数据`);
-}
-
-const journey = deriveJourney(work, project, documents);
-const percent = calcPercent(project);
-
-const technicalDoc =
-  documents.find((document) => document.stage === 4) ??
-  documents.find((document) => document.id.includes('architecture'));
-const technicalHref = technicalDoc
-  ? `/projects/${slug}/docs/${technicalDoc.id}/`
-  : work.links.find((link) => link.type === 'doc')?.url;
+const journey = deriveJourney(project, changelog, documents);
+const progress = stageProgressOf(project);
 
 const diagramImageUrl =
-  work.architecture.diagram.kind === 'image'
-    ? getDataUrl(work.architecture.diagram.src)
+  project.architecture.diagram.kind === 'image'
+    ? getDataUrl(project.architecture.diagram.src)
     : undefined;
 
-const releaseStage = project.stages.find((stage) => stage.stage === 7);
-const opsStage = project.stages.find((stage) => stage.stage === 8);
-const liveLink = work.links.find((link) => link.type === 'live');
-const latestVersion = project.stages
-  .flatMap((stage) => stage.changelog)
-  .filter((item) => item.version)
-  .sort((left, right) => right.date.localeCompare(left.date))[0]?.version;
+const engineeringItems = (data.engineering?.items ?? []).filter((item) =>
+  project.engineeringRefs.some(
+    (ref) => ref.category === item.category && ref.id === item.id,
+  ),
+);
 
 const tocItems = [
-  { id: 'star', text: '痛点、方案与价值' },
-  { id: 'architecture', text: '架构与流程' },
   { id: 'overview', text: '项目概览' },
-  { id: 'progress', text: '进度时间线' },
+  { id: 'features', text: '核心功能' },
+  { id: 'development', text: '开发进度' },
+  { id: 'architecture', text: '技术架构' },
+  { id: 'delivery', text: '交付形态' },
+  ...(engineeringItems.length > 0 ? [{ id: 'engineering', text: '关联工程' }] : []),
+  { id: 'changelog', text: '项目动态' },
   ...(documents.length > 0 ? [{ id: 'documents', text: '设计文档' }] : []),
-  { id: 'acceptance', text: '验收与上线' },
 ];
 
-const isExternal = (url: string) => url.startsWith('https://');
 const title =
-  work.title === profile.brand.studioName
-    ? `${work.title} — 项目档案`
-    : `${work.title} — ${profile.brand.studioName}`;
-const description = work.summary;
+  project.title === profile.brand.studioName
+    ? `${project.title} — 项目档案`
+    : `${project.title} — ${profile.brand.studioName}`;
+const description = project.summary;
 ---
 
 <PageLayout title={title} description={description}>
   <div class="container project-page">
-    <Breadcrumb parentHref="/projects/" parentLabel="作品" current={work.title} />
+    <Breadcrumb parentHref="/projects/" parentLabel="项目" current={project.title} />
 
-    <header class="project-head">
-      <div class="project-head__text">
-        <StatusBadge kind="project" status={work.status} />
-        <h1 class="project-head__title">{work.title}</h1>
-        {work.subtitle && <p class="project-head__subtitle">{work.subtitle}</p>}
-        <p class="project-head__summary">{work.summary}</p>
-
-        <ul class="project-head__tags" aria-label="技术栈">
-          {
-            work.techStack.map((tag) => (
-              <li>
-                <TechBadge label={tag} />
-              </li>
-            ))
-          }
-        </ul>
-
-        <p class="project-head__meta">创建者 {work.owner} · 维护者 {work.maintainer}</p>
-
-        {
-          work.links.length > 0 && (
-            <ul class="project-head__links">
-              {work.links.map((link) => (
-                <li>
-                  <a
-                    href={link.url}
-                    target={isExternal(link.url) ? '_blank' : undefined}
-                    rel={isExternal(link.url) ? 'noopener noreferrer' : undefined}
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </div>
-
-      <div class="project-head__cover">
-        <img
-          src={getDataUrl(work.cover)}
-          alt={work.coverAlt}
-          width="640"
-          height="400"
-          loading="eager"
-          decoding="async"
-        />
-      </div>
-    </header>
+    <ProjectDetailHeader
+      project={project}
+      recentUpdate={journey.recentUpdate}
+      coverUrl={getDataUrl(project.cover)}
+    />
 
     <div class="project-body">
       <article class="project-main">
-        <section class="project-section" id="star">
-          <SectionHeading title="痛点、方案与价值" />
-          <StarSection star={work.star} />
-        </section>
-
-        <section class="project-section" id="architecture">
-          <SectionHeading title="架构与流程" />
-          <ArchitectureSection
-            architecture={work.architecture}
-            slug={slug}
-            imageUrl={diagramImageUrl}
-            technicalHref={technicalHref}
-          />
-        </section>
-
         <section class="project-section" id="overview">
-          <SectionHeading title="项目概览" />
-          <div class="project-overview">
-            <h3>背景</h3>
-            <p>{work.overview.background}</p>
+          <SectionHeading index="02" title="项目概览" />
 
-            <h3>目标</h3>
-            <ul class="project-overview__list">
-              {work.overview.goals.map((goal) => <li>{goal}</li>)}
+          <div class="project-overview">
+            <h3>项目背景</h3>
+            <p>{project.overview.background}</p>
+
+            <h3>解决的问题</h3>
+            <p>{project.overview.problem}</p>
+
+            <h3>解决方案</h3>
+            <p>{project.overview.solution}</p>
+
+            <h3>核心价值</h3>
+            <p>{project.overview.value}</p>
+
+            <h3>目标用户</h3>
+            <p>{project.overview.audience}</p>
+
+            <h3>项目范围</h3>
+            <p>{project.overview.scope}</p>
+
+            <h3>项目目标</h3>
+            <ul class="project-list">
+              {project.overview.goals.map((goal) => <li>{goal}</li>)}
             </ul>
 
             <h3>验收标准</h3>
-            <ul class="project-overview__checklist">
-              {
-                work.overview.acceptance.map((item) => (
-                  <li>
-                    <span class="project-overview__check" aria-hidden="true">✓</span>
-                    {item}
-                  </li>
-                ))
-              }
+            <ul class="project-list">
+              {project.overview.acceptance.map((item) => <li>{item}</li>)}
             </ul>
           </div>
         </section>
 
-        <section class="project-section" id="progress">
-          <SectionHeading title="进度时间线" description={`当前进度 ${percent}%`} />
-          <StageTimeline stages={project.stages} currentStage={project.currentStage} />
+        <section class="project-section" id="features">
+          <SectionHeading index="03" title="核心功能" />
+          <ProjectFeatures features={project.features} />
         </section>
+
+        <section class="project-section" id="development">
+          <SectionHeading index="04" title="开发进度" />
+
+          <div class="project-development">
+            <div class="project-development__progress">
+              <ProjectProgress
+                progress={progress}
+                note={`当前阶段：${journey.currentStage?.name ?? '已完成全部阶段'}`}
+              />
+            </div>
+
+            <ol class="project-development__stages">
+              {
+                project.stages.map((stage, index) => (
+                  <li class="project-development__stage">
+                    <span class="project-development__stage-index">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <div class="project-development__stage-body">
+                      <h3 class="project-development__stage-name">{stage.name}</h3>
+                      {stage.summary && (
+                        <p class="project-development__stage-summary">{stage.summary}</p>
+                      )}
+                      <p class="project-development__stage-meta">
+                        {stage.startedAt && <span>开始 {stage.startedAt}</span>}
+                        {stage.completedAt && <span>完成 {stage.completedAt}</span>}
+                      </p>
+                    </div>
+                  </li>
+                ))
+              }
+            </ol>
+
+            <div class="project-development__rail">
+              <p class="project-development__rail-label">阶段总览</p>
+              <ProjectStageTimeline stages={project.stages} variant="full" />
+            </div>
+          </div>
+        </section>
+
+        <section class="project-section" id="architecture">
+          <SectionHeading index="05" title="技术架构" />
+          <ProjectArchitecture
+            architecture={project.architecture}
+            slug={slug}
+            imageUrl={diagramImageUrl}
+          />
+        </section>
+
+        <section class="project-section" id="delivery">
+          <SectionHeading index="06" title="交付形态" />
+          <ProjectDelivery delivery={project.delivery} />
+        </section>
+
+        {
+          engineeringItems.length > 0 && (
+            <section class="project-section" id="engineering">
+              <SectionHeading index="07" title="关联工程" />
+              <p class="project-section__note">
+                以下内容来自工程模块，本页只做链接，不复制正文。
+              </p>
+              <RelatedEngineering items={engineeringItems} />
+            </section>
+          )
+        }
+
+        {
+          changelog && changelog.entries.length > 0 && (
+            <section class="project-section" id="changelog">
+              <SectionHeading index="08" title="项目动态" />
+              <ProjectChangelog entries={changelog.entries} />
+            </section>
+          )
+        }
 
         {
           documents.length > 0 && (
@@ -195,135 +210,93 @@ const description = work.summary;
                   <DocumentCard
                     document={document}
                     href={`/projects/${slug}/docs/${document.id}/`}
+                    stageName={stageNameOf(document.stage)}
                   />
                 ))}
               </div>
             </section>
           )
         }
-
-        <section class="project-section" id="acceptance">
-          <SectionHeading title="验收与上线" />
-          <AcceptanceSection
-            releaseStatus={STAGE_STATUS_LABELS[releaseStage?.status ?? 'planned']}
-            liveUrl={liveLink?.url}
-            version={latestVersion}
-            maintenance={opsStage?.summary?.trim() || '—'}
-          />
-        </section>
       </article>
 
-      <DetailAside work={work} recentUpdate={journey.recentUpdate} tocItems={tocItems} />
+      <aside class="project-aside">
+        <DocToc items={tocItems} />
+
+        <dl class="project-aside__facts">
+          <div>
+            <dt>开始时间</dt>
+            <dd><time datetime={project.startedAt}>{project.startedAt}</time></dd>
+          </div>
+          {
+            project.releasedAt && (
+              <div>
+                <dt>交付时间</dt>
+                <dd>
+                  <time datetime={project.releasedAt}>{project.releasedAt}</time>
+                </dd>
+              </div>
+            )
+          }
+          <div>
+            <dt>最近更新</dt>
+            <dd><time datetime={journey.recentUpdate}>{journey.recentUpdate}</time></dd>
+          </div>
+          <div>
+            <dt>创建者</dt>
+            <dd>{project.owner}</dd>
+          </div>
+          <div>
+            <dt>维护者</dt>
+            <dd>{project.maintainer}</dd>
+          </div>
+        </dl>
+      </aside>
     </div>
   </div>
 </PageLayout>
 
 <style>
   .project-page {
-    padding-block: var(--space-5) var(--space-12);
-  }
-
-  .project-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: var(--space-10);
-    align-items: start;
-    padding-block: var(--space-6) var(--space-8);
-    border-bottom: var(--border-width) solid var(--color-border-strong);
-  }
-
-  .project-head__title {
-    margin: var(--space-2) 0 0;
-    font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-tight);
-    letter-spacing: -0.02em;
-  }
-
-  .project-head__subtitle {
-    margin: var(--space-2) 0 0;
-    color: var(--color-text-primary);
-    font-size: var(--font-size-lg);
-    line-height: 1.6;
-  }
-
-  .project-head__summary {
-    margin: var(--space-3) 0 0;
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-base);
-    line-height: var(--line-height-body);
-  }
-
-  .project-head__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: var(--space-4) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .project-head__meta {
-    margin: var(--space-4) 0 0;
-    color: var(--color-text-tertiary);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    letter-spacing: 0.02em;
-  }
-
-  .project-head__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    margin: var(--space-3) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
-  }
-
-  .project-head__cover {
-    position: relative;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    padding: var(--space-4);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-  }
-
-  .project-head__cover img {
-    position: absolute;
-    inset: var(--space-4);
-    display: block;
-    width: auto;
-    height: auto;
-    object-fit: contain;
+    padding-block: var(--space-4) var(--space-16);
   }
 
   .project-body {
     display: grid;
-    grid-template-columns: minmax(0, 760px) 280px;
-    justify-content: space-between;
-    gap: var(--space-12);
-    padding-block: var(--space-10);
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: var(--space-10);
+    align-items: start;
+    margin-top: var(--space-10);
   }
 
   .project-main {
+    display: grid;
+    gap: var(--space-16);
     min-width: 0;
   }
 
   .project-section {
-    scroll-margin-top: var(--anchor-offset);
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
   }
 
-  .project-section + .project-section {
-    margin-top: var(--space-16);
+  .project-section__note {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+  }
+
+  .project-overview {
+    display: grid;
+    gap: var(--space-2);
   }
 
   .project-overview h3 {
-    margin: var(--space-6) 0 var(--space-2);
-    font-size: var(--font-size-base);
+    margin: var(--space-4) 0 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.02em;
   }
 
   .project-overview h3:first-child {
@@ -333,64 +306,144 @@ const description = work.summary;
   .project-overview p {
     margin: 0;
     color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: 1.8;
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-body);
   }
 
-  .project-overview__list,
-  .project-overview__checklist {
+  .project-list {
     display: grid;
-    gap: 6px;
+    gap: var(--space-2);
+    margin: 0;
+    padding-left: 1.1em;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-body);
+  }
+
+  .project-development {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .project-development__stages {
+    display: grid;
+    gap: 0;
     margin: 0;
     padding: 0;
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: 1.7;
     list-style: none;
   }
 
-  .project-overview__list {
-    padding-left: 1.2em;
-    list-style: disc;
+  .project-development__stage {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
   }
 
-  .project-overview__checklist li {
+  .project-development__stage:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .project-development__stage-index {
+    color: var(--color-gray-500);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .project-development__stage-name {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-development__stage-summary {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .project-development__stage-meta {
     display: flex;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
   }
 
-  .project-overview__check {
-    color: var(--color-success);
-    font-weight: 700;
+  .project-development__rail {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+
+  .project-development__rail-label {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
   }
 
   .project-docs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: var(--space-4);
   }
 
-  @media (max-width: 63.999rem) {
-    .project-head {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .project-head__cover {
-      max-width: 320px;
-    }
-
-    .project-body {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .project-aside {
+    position: sticky;
+    top: var(--space-8);
+    display: grid;
+    gap: var(--space-6);
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
   }
 
-  @media (max-width: 47.999rem) {
-    .project-head__title {
-      font-size: var(--font-size-2xl);
+  .project-aside__facts {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .project-aside__facts div {
+    display: grid;
+    gap: 2px;
+  }
+
+  .project-aside__facts dt {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  .project-aside__facts dd {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-aside__facts time {
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 63.999rem) {
+    .project-body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
     }
 
-    .project-docs {
-      grid-template-columns: minmax(0, 1fr);
+    .project-aside {
+      position: static;
     }
   }
 </style>

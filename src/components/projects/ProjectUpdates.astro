@@ -1,0 +1,110 @@
+---
+import { CHANGELOG_TYPE_LABELS } from '../../lib/constants';
+import type { ProjectUpdate } from '../../lib/derive';
+
+interface Props {
+  updates: readonly ProjectUpdate[];
+  /** 是否显示所属项目名。 */
+  showProject?: boolean;
+}
+
+const { updates, showProject = true } = Astro.props;
+---
+
+<ol class="project-updates">
+  {
+    updates.map((update) => (
+      <li class="project-updates__item">
+        <time class="project-updates__date" datetime={update.date}>
+          {update.date}
+        </time>
+
+        <div class="project-updates__body">
+          <a class="project-updates__title" href={`/projects/${update.slug}/`}>
+            {update.title}
+          </a>
+          <span class="project-updates__type">{CHANGELOG_TYPE_LABELS[update.type]}</span>
+          {showProject && (
+            <span class="project-updates__project">{update.projectTitle}</span>
+          )}
+          <p class="project-updates__note">{update.note}</p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .project-updates {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-updates__item {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .project-updates__item:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .project-updates__date {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-updates__body {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    justify-content: start;
+    align-items: baseline;
+    gap: 2px var(--space-3);
+  }
+
+  .project-updates__title {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
+
+  .project-updates__title:hover {
+    color: var(--color-brand);
+  }
+
+  .project-updates__type {
+    color: var(--color-brand);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .project-updates__project {
+    grid-column: 1 / -1;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  .project-updates__note {
+    grid-column: 1 / -1;
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 47.999rem) {
+    .project-updates__item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+  }
+</style>

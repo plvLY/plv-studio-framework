@@ -1,37 +1,110 @@
-import type { DocumentMeta, Profile, ProjectProgress, Work } from './contracts';
-import { PREPARING_STAGE_LABEL, stageNameOf } from './constants';
+import type {
+  ChangelogEntry,
+  DocumentMeta,
+  Project,
+  ProjectChangelog,
+  StageKey,
+} from './contracts';
+import { stageNameOf } from './constants';
 
-/** 按作品 slug 索引的公开文档元信息。 */
+/** 按项目 slug 索引的公开文档元信息。 */
 export type DocumentsBySlug = Record<string, readonly DocumentMeta[]>;
 
 /**
- * 总进度百分比：round((completed 数 + in-progress 数 × 0.5) / 8 × 100)。
- * 数据文件不存储百分比，首页与列表页必须共用此函数。
+ * 阶段进度：已完成的适用阶段数 / 全部适用阶段数。
+ * skipped 与 not_applicable 不计入适用阶段；只有 completed 计入已完成。
  */
-export function calcPercent(project: ProjectProgress): number {
-  const completed = project.stages.filter((stage) => stage.status === 'completed').length;
-  const inProgress = project.stages.filter((stage) => stage.status === 'in-progress').length;
+export function calcStageProgress(project: Project): number {
+  const applicable = project.stages.filter(
+    (stage) => stage.applicable && stage.status !== 'skipped' && stage.status !== 'not_applicable',
+  );
 
-  return Math.round(((completed + inProgress * 0.5) / project.stages.length) * 100);
+  if (applicable.length === 0) {
+    return 0;
+  }
+
+  const completed = applicable.filter((stage) => stage.status === 'completed').length;
+
+  return Math.round((completed / applicable.length) * 100);
+}
+
+export interface StageProgressInfo {
+  /** 已完成的适用阶段数。 */
+  completed: number;
+  /** 全部适用阶段数。 */
+  applicable: number;
+  /** 阶段进度百分比。 */
+  percent: number;
+}
+
+/** 阶段进度的结构化口径，供进度条与说明文案共用。 */
+export function stageProgressOf(project: Project): StageProgressInfo {
+  const applicable = project.stages.filter(
+    (stage) => stage.applicable && stage.status !== 'skipped' && stage.status !== 'not_applicable',
+  );
+
+  const completed = applicable.filter((stage) => stage.status === 'completed').length;
+
+  return {
+    completed,
+    applicable: applicable.length,
+    percent: calcStageProgress(project),
+  };
+}
+
+export interface CurrentStage {
+  id: StageKey;
+  name: string;
+  /** 阶段序号，从 1 开始。 */
+  index: number;
+}
+
+/** 当前阶段：优先取进行中的阶段，否则取第一个未完成阶段。 */
+export function deriveCurrentStage(project: Project): CurrentStage | null {
+  const inProgress = project.stages.find((stage) => stage.status === 'in_progress');
+
+  if (inProgress) {
+    return {
+      id: inProgress.id,
+      name: inProgress.name || stageNameOf(inProgress.id),
+      index: project.stages.indexOf(inProgress) + 1,
+    };
+  }
+
+  const pending = project.stages.find(
+    (stage) => stage.status === 'pending' || stage.status === 'skipped',
+  );
+
+  if (pending) {
+    return {
+      id: pending.id,
+      name: pending.name || stageNameOf(pending.id),
+      index: project.stages.indexOf(pending) + 1,
+    };
+  }
+
+  const last = project.stages[project.stages.length - 1];
+
+  return last
+    ? { id: last.id, name: last.name || stageNameOf(last.id), index: project.stages.length }
+    : null;
 }
 
 /**
- * 作品最近更新：取 works.updatedAt、最新 changelog 日期、最新公开文档日期三者最大值。
+ * 项目最近更新：取 project.updatedAt、最新动态日期、最新公开文档日期三者最大值。
  * 首页、列表页、详情页共用同一口径。
  */
 export function deriveRecentUpdate(
-  work: Work,
-  project: ProjectProgress,
+  project: Project,
+  changelog: ProjectChangelog | null = null,
   documents: readonly DocumentMeta[] = [],
 ): string {
-  let latest = work.updatedAt;
+  let latest = project.updatedAt;
 
-  project.stages.forEach((stage) => {
-    stage.changelog.forEach((item) => {
-      if (item.date > latest) {
-        latest = item.date;
-      }
-    });
+  changelog?.entries.forEach((entry) => {
+    if (entry.date > latest) {
+      latest = entry.date;
+    }
   });
 
   documents.forEach((document) => {
@@ -44,191 +117,175 @@ export function deriveRecentUpdate(
 }
 
 export interface Journey {
-  /** 起点：works.startDate 与阶段 1 startedAt 中较早者。 */
+  /** 起点：项目开始时间与首个阶段开始时间中较早者。 */
   startDate: string;
-  currentStage: number;
-  /** 阶段 1 未开始时为"准备中"，否则为阶段名称。 */
-  currentStageName: string;
+  currentStage: CurrentStage | null;
   /** 终点：最近更新时间。 */
   recentUpdate: string;
 }
 
 /** 项目 0 → 1 历程：起始 → 当前阶段 → 最近更新。 */
 export function deriveJourney(
-  work: Work,
-  project: ProjectProgress,
+  project: Project,
+  changelog: ProjectChangelog | null = null,
   documents: readonly DocumentMeta[] = [],
 ): Journey {
   const firstStage = project.stages[0];
   const stageStart = firstStage?.startedAt ?? null;
-  const startDate = stageStart && stageStart < work.startDate ? stageStart : work.startDate;
-  const current = project.stages[project.currentStage - 1] ?? firstStage;
+  const startDate = stageStart && stageStart < project.startedAt ? stageStart : project.startedAt;
 
   return {
     startDate,
-    currentStage: project.currentStage,
-    currentStageName: firstStage?.status === 'planned' ? PREPARING_STAGE_LABEL : stageNameOf(current.key),
-    recentUpdate: deriveRecentUpdate(work, project, documents),
+    currentStage: deriveCurrentStage(project),
+    recentUpdate: deriveRecentUpdate(project, changelog, documents),
   };
 }
 
-export interface DevelopingWork {
-  work: Work;
-  project: ProjectProgress;
+export interface ProjectStats {
+  /** 项目总数：纳入正式项目管理的公开项目数量。 */
+  total: number;
+  /** 开发中：developing 与 validating。 */
+  developing: number;
+  /** 已交付：delivered、running 与 iterating（已完成约定开发与交付内容）。 */
+  delivered: number;
+  /** 持续迭代：iterating（已交付后仍在维护或更新）。 */
+  iterating: number;
+  /** 已归档。 */
+  archived: number;
+}
+
+/**
+ * 项目概览统计：总数、开发中、已交付、持续迭代。
+ * 每个项目只有一个当前主状态；「持续迭代」是「已交付」的子集。
+ */
+export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
+  const stats: ProjectStats = {
+    total: 0,
+    developing: 0,
+    delivered: 0,
+    iterating: 0,
+    archived: 0,
+  };
+
+  projects.forEach((project) => {
+    if (project.status === 'archived') {
+      stats.archived += 1;
+      return;
+    }
+
+    stats.total += 1;
+
+    if (project.status === 'developing' || project.status === 'validating') {
+      stats.developing += 1;
+      return;
+    }
+
+    if (
+      project.status === 'delivered' ||
+      project.status === 'running' ||
+      project.status === 'iterating'
+    ) {
+      stats.delivered += 1;
+    }
+
+    if (project.status === 'iterating') {
+      stats.iterating += 1;
+    }
+  });
+
+  return stats;
+}
+
+/** 集合筛选分组：状态筛选按分组匹配，而不是按原始状态值。 */
+export type ProjectFilterGroup = 'developing' | 'delivered' | 'iterating' | 'archived';
+
+/** 项目状态所属的筛选分组；「持续迭代」是「已交付」的子集。 */
+export function filterGroupsOf(status: Project['status']): ProjectFilterGroup[] {
+  if (status === 'archived') {
+    return ['archived'];
+  }
+
+  if (status === 'developing' || status === 'validating') {
+    return ['developing'];
+  }
+
+  if (status === 'iterating') {
+    return ['delivered', 'iterating'];
+  }
+
+  return ['delivered'];
+}
+
+export interface ActiveProject {
+  project: Project;
   journey: Journey;
 }
 
-/** 首页"正在开发"：全部 in-development 作品，按最近更新时间倒序，不设主推。 */
-export function deriveDeveloping(
-  works: readonly Work[],
-  projects: Record<string, ProjectProgress>,
+/** 当前开发项目：developing 与 validating，按最近更新时间倒序。 */
+export function deriveActiveProjects(
+  projects: readonly Project[],
+  changelogs: Record<string, ProjectChangelog> = {},
   documentsBySlug: DocumentsBySlug = {},
-): DevelopingWork[] {
-  return works
-    .filter((work) => work.status === 'in-development')
-    .flatMap((work) => {
-      const project = projects[work.slug];
-
-      if (!project) {
-        return [];
-      }
-
-      return [
-        {
-          work,
-          project,
-          journey: deriveJourney(work, project, documentsBySlug[work.slug] ?? []),
-        },
-      ];
-    })
+): ActiveProject[] {
+  return projects
+    .filter(
+      (project) => project.status === 'developing' || project.status === 'validating',
+    )
+    .map((project) => ({
+      project,
+      journey: deriveJourney(
+        project,
+        changelogs[project.slug] ?? null,
+        documentsBySlug[project.slug] ?? [],
+      ),
+    }))
     .sort((left, right) => right.journey.recentUpdate.localeCompare(left.journey.recentUpdate));
 }
 
-export interface LiveStats {
-  works: number;
-  completedStages: number;
-  publicDocuments: number;
-  recentUpdate: string | null;
+export interface ProjectUpdate {
+  date: string;
+  title: string;
+  note: string;
+  type: ChangelogEntry['type'];
+  version?: string;
+  slug: string;
+  projectTitle: string;
 }
 
-/** 首页 Live Stats：作品数、已完成阶段数、公开文档数、最近更新时间。 */
-export function deriveLiveStats(
-  works: readonly Work[],
-  projects: Record<string, ProjectProgress>,
-  documentsBySlug: DocumentsBySlug = {},
-): LiveStats {
-  const completedStages = Object.values(projects).reduce(
-    (total, project) => total + project.stages.filter((stage) => stage.status === 'completed').length,
-    0,
-  );
+/** 项目动态：跨项目聚合 changelog，按日期倒序。 */
+export function deriveProjectUpdates(
+  changelogs: Record<string, ProjectChangelog>,
+  projects: Record<string, Project>,
+  limit?: number,
+): ProjectUpdate[] {
+  const updates: ProjectUpdate[] = [];
 
-  const publicDocuments = Object.values(documentsBySlug).reduce(
-    (total, documents) => total + documents.filter((document) => document.visibility === 'public').length,
-    0,
-  );
-
-  let recentUpdate: string | null = null;
-
-  works.forEach((work) => {
-    const project = projects[work.slug];
+  Object.entries(changelogs).forEach(([slug, changelog]) => {
+    const project = projects[slug];
 
     if (!project) {
       return;
     }
 
-    const update = deriveRecentUpdate(work, project, documentsBySlug[work.slug] ?? []);
-
-    if (!recentUpdate || update > recentUpdate) {
-      recentUpdate = update;
-    }
-  });
-
-  return {
-    works: works.length,
-    completedStages,
-    publicDocuments,
-    recentUpdate,
-  };
-}
-
-export type ReleaseGroup = 'released' | 'inProgress' | 'planned';
-
-export interface ReleaseLogEntry {
-  date: string;
-  note: string;
-  version?: string;
-  slug: string;
-  title: string;
-  group: ReleaseGroup;
-}
-
-export interface ReleaseLog {
-  released: ReleaseLogEntry[];
-  inProgress: ReleaseLogEntry[];
-  planned: ReleaseLogEntry[];
-}
-
-/** 发布日志分组：阶段 7 已完成 → Released；存在进行中阶段 → In Progress；其余 → Planned。 */
-function resolveReleaseGroup(project: ProjectProgress): ReleaseGroup {
-  const releaseStage = project.stages.find((stage) => stage.stage === 7);
-
-  if (releaseStage?.status === 'completed') {
-    return 'released';
-  }
-
-  if (project.stages.some((stage) => stage.status === 'in-progress')) {
-    return 'inProgress';
-  }
-
-  return 'planned';
-}
-
-/** 首页发布日志：跨项目聚合 changelog，按日期倒序取最近 limit 条后分三组。 */
-export function deriveReleaseLog(
-  projects: Record<string, ProjectProgress>,
-  works: Record<string, Work>,
-  limit = 5,
-): ReleaseLog {
-  const entries: ReleaseLogEntry[] = [];
-
-  Object.entries(projects).forEach(([slug, project]) => {
-    const work = works[slug];
-
-    if (!work) {
-      return;
-    }
-
-    const group = resolveReleaseGroup(project);
-
-    project.stages.forEach((stage) => {
-      stage.changelog.forEach((item) => {
-        entries.push({
-          date: item.date,
-          note: item.note,
-          version: item.version,
-          slug,
-          title: work.title,
-          group,
-        });
+    changelog.entries.forEach((entry) => {
+      updates.push({
+        date: entry.date,
+        title: entry.title,
+        note: entry.note,
+        type: entry.type,
+        version: entry.version ?? undefined,
+        slug,
+        projectTitle: project.title,
       });
     });
   });
 
-  entries.sort((left, right) => right.date.localeCompare(left.date));
+  updates.sort((left, right) => right.date.localeCompare(left.date));
 
-  const recent = entries.slice(0, limit);
-
-  return {
-    released: recent.filter((entry) => entry.group === 'released'),
-    inProgress: recent.filter((entry) => entry.group === 'inProgress'),
-    planned: recent.filter((entry) => entry.group === 'planned'),
-  };
+  return typeof limit === 'number' ? updates.slice(0, limit) : updates;
 }
 
-/** 首页精选：按 profile.home.featuredSlugs 顺序取存在的作品，最多 3 个；缺失项跳过。 */
-export function deriveFeatured(profile: Profile, works: Record<string, Work>): Work[] {
-  return profile.home.featuredSlugs
-    .map((slug) => works[slug])
-    .filter((work): work is Work => Boolean(work))
-    .slice(0, 3);
+/** 首页精选：项目级 featured 标记命中的项目，最多 3 个。 */
+export function deriveFeatured(projects: readonly Project[]): Project[] {
+  return projects.filter((project) => project.featured).slice(0, 3);
 }

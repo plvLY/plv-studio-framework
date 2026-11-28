@@ -1,0 +1,169 @@
+---
+import { PROJECT_TYPE_LABELS } from '../../lib/constants';
+import type { Project } from '../../lib/contracts';
+import { filterGroupsOf } from '../../lib/derive';
+import ProjectStatusBadge from './ProjectStatusBadge.astro';
+
+interface Props {
+  projects: readonly Project[];
+}
+
+const { projects } = Astro.props;
+---
+
+<div class="project-table" data-project-list>
+  <div class="project-table__head" aria-hidden="true">
+    <span class="project-table__col project-table__col--name">项目名称</span>
+    <span class="project-table__col project-table__col--type">类型</span>
+    <span class="project-table__col project-table__col--status">状态</span>
+    <span class="project-table__col project-table__col--updated">最近更新</span>
+  </div>
+
+  {
+    projects.length === 0 ? (
+      <p class="project-table__empty" data-project-empty hidden>
+        没有符合条件的项目，试试切换筛选条件。
+      </p>
+    ) : (
+      <ul class="project-table__list">
+        {projects.map((project) => (
+          <li
+            class="project-table__item"
+            data-project-item
+            data-status={project.status}
+            data-groups={filterGroupsOf(project.status).join(' ')}
+            data-type={project.type}
+            data-updated={project.updatedAt}
+            data-title={project.title}
+          >
+            <a class="project-table__name" href={`/projects/${project.slug}/`}>
+              {project.title}
+              <span class="project-table__summary">{project.summary}</span>
+            </a>
+
+            <span class="project-table__type">{PROJECT_TYPE_LABELS[project.type]}</span>
+
+            <span class="project-table__status">
+              <ProjectStatusBadge status={project.status} />
+            </span>
+
+            <time class="project-table__updated" datetime={project.updatedAt}>
+              {project.updatedAt}
+            </time>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <p class="project-table__empty" data-project-empty hidden>
+    没有符合条件的项目，试试切换筛选条件。
+  </p>
+</div>
+
+<style>
+  .project-table {
+    display: grid;
+    border-top: var(--border-width) solid var(--color-border-strong);
+  }
+
+  .project-table__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px 140px 120px;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .project-table__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-table__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px 140px 120px;
+    gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+    transition: background-color var(--transition-fast);
+  }
+
+  .project-table__item:hover {
+    background: var(--color-surface);
+  }
+
+  .project-table__item[hidden] {
+    display: none;
+  }
+
+  .project-table__name {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
+
+  .project-table__name:hover {
+    color: var(--color-brand);
+  }
+
+  .project-table__summary {
+    overflow: hidden;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .project-table__type {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  .project-table__updated {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .project-table__empty {
+    margin: 0;
+    padding: var(--space-8) 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  @media (max-width: 63.999rem) {
+    .project-table__head {
+      display: none;
+    }
+
+    .project-table__item {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-2) var(--space-4);
+    }
+
+    .project-table__name {
+      grid-column: 1 / -1;
+    }
+
+    .project-table__updated {
+      text-align: left;
+    }
+  }
+</style>

@@ -2,28 +2,30 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
 import {
-  calcPercent,
-  deriveDeveloping,
+  deriveActiveProjects,
   deriveFeatured,
-  deriveJourney,
-  deriveLiveStats,
-  deriveReleaseLog,
+  deriveProjectStats,
+  deriveProjectUpdates,
 } from '../lib/derive';
-import type { Work } from '../lib/contracts';
 import { engineeringItemsOf, selectFeatured } from '../lib/engineering';
 import Hero from '../components/project/Hero.astro';
 import LiveStats from '../components/project/LiveStats.astro';
 import FeaturedCard from '../components/project/FeaturedCard.astro';
-import DevelopingCard from '../components/project/DevelopingCard.astro';
-import ReleaseLog from '../components/project/ReleaseLog.astro';
 import ProjectCard from '../components/project/ProjectCard.astro';
+import ActiveProjectCard from '../components/projects/ActiveProjectCard.astro';
+import ProjectUpdates from '../components/projects/ProjectUpdates.astro';
 import EngineeringPreview from '../components/engineering/EngineeringPreview.astro';
 import WorkflowSection from '../components/engineering/WorkflowSection.astro';
 import SectionHeading from '../components/ui/SectionHeading.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
 
 const data = await loadSiteData();
-const works = data.index.slugs.map((slug) => data.works[slug]);
+
+const projects = data.index.projects
+  .filter((item) => item.visibility === 'public')
+  .map((item) => data.projects[item.slug])
+  .filter((project) => Boolean(project));
+
 const documentsBySlug = Object.fromEntries(
   Object.entries(data.documents).map(([slug, documents]) => [
     slug,
@@ -31,18 +33,36 @@ const documentsBySlug = Object.fromEntries(
   ]),
 );
 
-const stats = deriveLiveStats(works, data.progress.projects, documentsBySlug);
+const publicDocuments = Object.values(documentsBySlug).reduce(
+  (total, documents) => total + documents.filter((document) => document.visibility === 'public').length,
+  0,
+);
 
-const featuredAll = deriveFeatured(data.profile, data.works);
-const featured = featuredAll.length > 0 ? featuredAll : works.slice(0, 2);
+const stats = deriveProjectStats(projects);
+
+const recentUpdate = projects.reduce<string | null>((latest, project) => {
+  const changelog = data.changelogs[project.slug] ?? null;
+  const documents = documentsBySlug[project.slug] ?? [];
+  const projectLatest = [project.updatedAt, ...(changelog?.entries.map((entry) => entry.date) ?? []), ...documents.map((document) => document.date)]
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+
+  if (!projectLatest) {
+    return latest;
+  }
+
+  return !latest || projectLatest > latest ? projectLatest : latest;
+}, null);
+
+const featuredAll = deriveFeatured(projects);
+const featured = featuredAll.length > 0 ? featuredAll : projects.slice(0, 2);
 const [featuredMain, ...featuredRest] = featured;
 
-const developingList = deriveDeveloping(works, data.progress.projects, documentsBySlug);
-const developing = developingList.slice(0, 3);
+const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
+const active = activeList.slice(0, 3);
 
-const releaseLog = deriveReleaseLog(data.progress.projects, data.works, 5);
-const hasReleaseLog =
-  releaseLog.released.length + releaseLog.inProgress.length + releaseLog.planned.length > 0;
+const updates = deriveProjectUpdates(data.changelogs, data.projects, 5);
 
 const engineeringItems = data.engineering?.items ?? [];
 const engineeringModels = selectFeatured(engineeringItemsOf(engineeringItems, 'models'), 3);
@@ -61,20 +81,6 @@ const engineeringProcesses = selectFeatured(
 const hasEngineeringPreview =
   engineeringModels.length + engineeringPractices.length + engineeringStandards.length > 0;
 
-const cardProps = (work: Work) => {
-  const project = data.progress.projects[work.slug];
-  const journey = deriveJourney(work, project, documentsBySlug[work.slug] ?? []);
-
-  return {
-    work,
-    href: `/projects/${work.slug}/`,
-    coverUrl: getDataUrl(work.cover),
-    percent: calcPercent(project),
-    currentStageName: journey.currentStageName,
-    recentUpdate: journey.recentUpdate,
-  };
-};
-
 const title = 'PLV Studio — 个人研发工作室';
 const description = data.profile.seo.defaultDescription;
 ---
@@ -88,13 +94,13 @@ const description = data.profile.seo.defaultDescription;
       title="工作室概览"
       description="作品、阶段与文档数量均来自站内真实记录，不合并、不推断。"
     />
-    <LiveStats stats={stats} />
+    <LiveStats stats={stats} publicDocuments={publicDocuments} recentUpdate={recentUpdate} />
   </section>
 
   <section class="container home-section" id="featured" data-reveal>
     <SectionHeading
       index="02"
-      title="精选作品"
+      title="精选项目"
       description="用一个完整案例，看清从需求、设计到上线验收的真实过程。"
       linkHref="/projects/"
     />
@@ -103,7 +109,7 @@ const description = data.profile.seo.defaultDescription;
         <div class:list={['featured-layout', { 'featured-layout--single': featuredRest.length === 0 }]}>
           <div class="featured-main">
             <FeaturedCard
-              work={featuredMain}
+              project={featuredMain}
               href={`/projects/${featuredMain.slug}/`}
               coverUrl={getDataUrl(featuredMain.cover)}
               index="01"
@@ -112,9 +118,13 @@ const description = data.profile.seo.defaultDescription;
 
           {featuredRest.length > 0 && (
             <div class="featured-band">
-              {featuredRest.map((work) => (
+              {featuredRest.map((project) => (
                 <div class="featured-band__item">
-                  <ProjectCard {...cardProps(work)} />
+                  <ProjectCard
+                    project={project}
+                    href={`/projects/${project.slug}/`}
+                    coverUrl={getDataUrl(project.cover)}
+                  />
                 </div>
               ))}
             </div>
@@ -122,8 +132,8 @@ const description = data.profile.seo.defaultDescription;
         </div>
       ) : (
         <EmptyState
-          title="还没有公开作品"
-          description="作品上线后会出现在这里。"
+          title="还没有公开项目"
+          description="项目上线后会出现在这里。"
           linkHref="/about/"
           linkLabel="了解工作室"
         />
@@ -132,18 +142,18 @@ const description = data.profile.seo.defaultDescription;
   </section>
 
   {
-    developing.length > 0 && (
+    active.length > 0 && (
       <section class="container home-section" data-reveal>
         <SectionHeading
           index="03"
           title="正在开发"
           description="进度、阶段与最近更新都按真实状态展示，不合并、不粉饰。"
           linkHref="/projects/"
-          linkLabel={`${developingList.length} 个进行中`}
+          linkLabel={`${activeList.length} 个进行中`}
         />
         <div class="developing-grid">
-          {developing.map((item) => (
-            <DevelopingCard item={item} href={`/projects/${item.work.slug}/`} />
+          {active.map((item) => (
+            <ActiveProjectCard item={item} href={`/projects/${item.project.slug}/`} />
           ))}
         </div>
       </section>
@@ -177,14 +187,14 @@ const description = data.profile.seo.defaultDescription;
   </section>
 
   {
-    hasReleaseLog && (
+    updates.length > 0 && (
       <section class="container home-section" data-reveal>
         <SectionHeading
           index="05"
-          title="发布日志"
-          description="按真实日期记录最近发生的变化，完整记录保留在作品详情页。"
+          title="项目动态"
+          description="按真实日期记录最近发生的变化，完整记录保留在项目详情页。"
         />
-        <ReleaseLog log={releaseLog} />
+        <ProjectUpdates updates={updates} />
       </section>
     )
   }

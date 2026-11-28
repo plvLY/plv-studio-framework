@@ -1,22 +1,64 @@
-import type { LinkType, ProjectStatus, StageStatus } from './contracts';
+import type {
+  ChangelogType,
+  DeliveryForm,
+  LinkType,
+  ProjectStatus,
+  ProjectType,
+  StageStatus,
+} from './contracts';
 
-// 八阶段与阶段名称以契约为唯一来源，避免页面各自维护。
+// 六段阶段与阶段名称以契约为唯一来源，避免页面各自维护。
 export { STAGES, STAGE_KEYS, stageNameOf } from './contracts';
 export type { StageKey } from './contracts';
 
-/** 作品状态展示文案（对应 UI StatusBadge）。 */
+/** 项目状态展示文案。 */
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  released: '已上线',
-  'in-development': '开发中',
-  planned: '规划中',
+  planning: '规划中',
+  developing: '开发中',
+  validating: '验证中',
+  delivered: '已交付',
+  running: '运行中',
+  iterating: '持续迭代',
   archived: '已归档',
+};
+
+/** 项目类型展示文案。 */
+export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
+  web: 'Web 应用',
+  agent: 'Agent',
+  tool: '工具',
+  software: '软件',
+  other: '其他',
+};
+
+/** 交付形态展示文案。 */
+export const DELIVERY_FORM_LABELS: Record<DeliveryForm, string> = {
+  web_deployment: 'Web 部署应用',
+  local_application: '本地运行软件',
+  agent_api: 'Agent / API 服务',
+  software_package: '软件包',
+  source_code: '源代码',
+  other: '其他交付方式',
 };
 
 /** 阶段状态展示文案。 */
 export const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
-  planned: '未开始',
-  'in-progress': '进行中',
   completed: '已完成',
+  in_progress: '进行中',
+  pending: '待开始',
+  skipped: '已跳过',
+  not_applicable: '不适用',
+};
+
+/** 项目动态类型展示文案。 */
+export const CHANGELOG_TYPE_LABELS: Record<ChangelogType, string> = {
+  'project-start': '项目启动',
+  'stage-completed': '阶段完成',
+  'feature-release': '核心功能发布',
+  'version-update': '版本更新',
+  'architecture-change': '技术架构调整',
+  delivery: '项目交付',
+  'issue-resolved': '重要问题解决',
 };
 
 /** 外部链接类型展示文案。 */
@@ -27,9 +69,6 @@ export const LINK_TYPE_LABELS: Record<LinkType, string> = {
   design: '设计稿',
   download: '下载',
 };
-
-/** 阶段 1 尚未开始时，当前阶段的展示文案。 */
-export const PREPARING_STAGE_LABEL = '准备中';
 
 export interface SiteNavItem {
   href: string;

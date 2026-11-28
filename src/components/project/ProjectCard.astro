@@ -1,43 +1,39 @@
 ---
-import type { Work } from '../../lib/contracts';
-import ProgressBar from '../ui/ProgressBar.astro';
-import StatusBadge from '../ui/StatusBadge.astro';
+import type { Project } from '../../lib/contracts';
+import ProjectStatusBadge from '../projects/ProjectStatusBadge.astro';
 import TechBadge from '../ui/TechBadge.astro';
 
 interface Props {
-  work: Work;
+  project: Project;
   href: string;
   coverUrl: string;
-  percent: number;
-  currentStageName: string;
-  recentUpdate: string;
 }
 
-const { work, href, coverUrl, percent, currentStageName, recentUpdate } = Astro.props;
-const visibleTags = work.techStack.slice(0, 3);
-const extraTags = work.techStack.length - visibleTags.length;
+const { project, href, coverUrl } = Astro.props;
+const visibleTags = project.techStack.slice(0, 3);
+const extraTags = project.techStack.length - visibleTags.length;
 ---
 
 <article class="project-card">
   <div class="project-card__cover">
     <img
       src={coverUrl}
-      alt={work.coverAlt}
+      alt={project.coverAlt}
       width="640"
       height="360"
       loading="lazy"
       decoding="async"
     />
     <div class="project-card__status">
-      <StatusBadge kind="project" status={work.status} />
+      <ProjectStatusBadge status={project.status} />
     </div>
   </div>
 
   <div class="project-card__body">
     <h3 class="project-card__title">
-      <a class="project-card__link" href={href}>{work.title}</a>
+      <a class="project-card__link" href={href}>{project.title}</a>
     </h3>
-    <p class="project-card__summary">{work.summary}</p>
+    <p class="project-card__summary">{project.summary}</p>
 
     <ul class="project-card__tags" aria-label="技术栈">
       {visibleTags.map((tag) => <li><TechBadge label={tag} /></li>)}
@@ -45,9 +41,8 @@ const extraTags = work.techStack.length - visibleTags.length;
     </ul>
 
     <div class="project-card__footer">
-      <ProgressBar percent={percent} label={currentStageName} />
       <p class="project-card__updated">
-        最近更新 <time datetime={recentUpdate}>{recentUpdate.slice(5)}</time>
+        最近更新 <time datetime={project.updatedAt}>{project.updatedAt.slice(5)}</time>
       </p>
     </div>
   </div>

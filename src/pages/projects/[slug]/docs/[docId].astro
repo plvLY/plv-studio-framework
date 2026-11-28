@@ -3,17 +3,17 @@ import DocLayout from '../../../../layouts/DocLayout.astro';
 import {
   getDocument,
   getDocumentIndex,
-  getWork,
-  getWorkSlugs,
+  getProject,
+  getProjectSlugs,
 } from '../../../../lib/data-source';
 import { renderMarkdown } from '../../../../lib/markdown';
-import { STAGES } from '../../../../lib/constants';
+import { stageNameOf } from '../../../../lib/constants';
 import DocToc from '../../../../components/docs/DocToc.astro';
 import DocPager from '../../../../components/docs/DocPager.astro';
 import MarkdownBody from '../../../../components/docs/MarkdownBody.astro';
 
 export async function getStaticPaths() {
-  const slugs = await getWorkSlugs();
+  const slugs = await getProjectSlugs();
   const paths: Array<{ params: { slug: string; docId: string } }> = [];
 
   for (const slug of slugs) {
@@ -35,10 +35,10 @@ if (!slug || !docId) {
   throw new Error('缺少 slug 或 docId');
 }
 
-const [document, documents, work] = await Promise.all([
+const [document, documents, project] = await Promise.all([
   getDocument(slug, docId),
   getDocumentIndex(slug),
-  getWork(slug),
+  getProject(slug),
 ]);
 
 const { html, headings } = await renderMarkdown(document.body, slug);
@@ -58,13 +58,10 @@ const nextDoc =
     ? documents[currentIndex + 1]
     : undefined;
 
-const stage = STAGES.find((item) => item.stage === document.meta.stage);
-const stageLabel = stage
-  ? `阶段 ${stage.stage} · ${stage.name}`
-  : `阶段 ${document.meta.stage}`;
+const stageLabel = stageNameOf(document.meta.stage);
 
-const title = `${document.meta.title} — ${work.title}`;
-const description = document.meta.summary ?? `${work.title} 设计文档`;
+const title = `${document.meta.title} — ${project.title}`;
+const description = document.meta.summary ?? `${project.title} 设计文档`;
 ---
 
 <DocLayout title={title} description={description}>
@@ -72,15 +69,15 @@ const description = document.meta.summary ?? `${work.title} 设计文档`;
     <nav class="doc-header__crumbs" aria-label="面包屑">
       <a href="/">首页</a>
       <span aria-hidden="true">/</span>
-      <a href="/projects/">作品</a>
+      <a href="/projects/">项目</a>
       <span aria-hidden="true">/</span>
-      <a href={`/projects/${slug}/`}>{work.title}</a>
+      <a href={`/projects/${slug}/`}>{project.title}</a>
       <span aria-hidden="true">/</span>
       <span aria-current="page">{document.meta.title}</span>
     </nav>
 
     <div class="doc-header__meta">
-      <span class="doc-header__stage">阶段 {document.meta.stage}</span>
+      <span class="doc-header__stage">{stageLabel}</span>
       <time datetime={document.meta.date}>{document.meta.date}</time>
     </div>
   </header>
@@ -95,14 +92,14 @@ const description = document.meta.summary ?? `${work.title} 设计文档`;
   <DocToc slot="toc" items={tocItems} scrollspy />
 
   <aside slot="aside" class="doc-aside">
-    <p class="doc-aside__label">所属作品</p>
-    <a class="doc-aside__work" href={`/projects/${slug}/`}>{work.title}</a>
+    <p class="doc-aside__label">所属项目</p>
+    <a class="doc-aside__work" href={`/projects/${slug}/`}>{project.title}</a>
     <p class="doc-aside__meta">{stageLabel}</p>
     <p class="doc-aside__meta">
       日期 <time datetime={document.meta.date}>{document.meta.date}</time>
     </p>
 
-    <p class="doc-aside__label doc-aside__label--spaced">同作品文档</p>
+    <p class="doc-aside__label doc-aside__label--spaced">同项目文档</p>
     <ol class="doc-aside__list">
       {
         documents.map((item) => (

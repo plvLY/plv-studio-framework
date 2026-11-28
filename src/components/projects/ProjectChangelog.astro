@@ -1,0 +1,101 @@
+---
+import { CHANGELOG_TYPE_LABELS } from '../../lib/constants';
+import type { ChangelogEntry } from '../../lib/contracts';
+
+interface Props {
+  entries: readonly ChangelogEntry[];
+}
+
+const { entries } = Astro.props;
+---
+
+<ol class="project-changelog">
+  {
+    entries.map((entry) => (
+      <li class="project-changelog__item">
+        <time class="project-changelog__date" datetime={entry.date}>
+          {entry.date}
+        </time>
+
+        <div class="project-changelog__body">
+          <div class="project-changelog__head">
+            <h3 class="project-changelog__title">{entry.title}</h3>
+            <span class="project-changelog__type">{CHANGELOG_TYPE_LABELS[entry.type]}</span>
+            {entry.version && <span class="project-changelog__version">{entry.version}</span>}
+          </div>
+          <p class="project-changelog__note">{entry.note}</p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .project-changelog {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-changelog__item {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .project-changelog__item:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .project-changelog__date {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-changelog__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .project-changelog__title {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .project-changelog__type {
+    color: var(--color-brand);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .project-changelog__version {
+    padding: 0 6px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .project-changelog__note {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 47.999rem) {
+    .project-changelog__item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+  }
+</style>

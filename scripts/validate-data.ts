@@ -12,8 +12,13 @@ try {
     0,
   );
 
+  const changelogCount = Object.values(data.changelogs).reduce(
+    (total, changelog) => total + changelog.entries.length,
+    0,
+  );
+
   console.log(
-    `✔ 数据校验通过：${data.index.slugs.length} 个作品 / ${documentCount} 篇公开文档 / ${
+    `✔ 数据校验通过：${data.index.projects.length} 个项目 / ${documentCount} 篇公开文档 / ${changelogCount} 条项目动态 / ${
       data.skills?.tabs.length ?? 0
     } 个能力标签页 / ${data.engineering?.items.length ?? 0} 篇工程内容`,
   );

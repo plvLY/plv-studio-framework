@@ -1,14 +1,22 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
-import { getDataUrl, loadSiteData } from '../../lib/data-source';
-import { calcPercent, deriveJourney } from '../../lib/derive';
-import type { Work } from '../../lib/contracts';
-import PageHeader from '../../components/ui/PageHeader.astro';
-import ProjectCard from '../../components/project/ProjectCard.astro';
+import { loadSiteData } from '../../lib/data-source';
+import { deriveActiveProjects, deriveProjectStats, deriveProjectUpdates } from '../../lib/derive';
+import ProjectsHero from '../../components/projects/ProjectsHero.astro';
+import ProjectOverview from '../../components/projects/ProjectOverview.astro';
+import ActiveProjectCard from '../../components/projects/ActiveProjectCard.astro';
+import ProjectCollection from '../../components/projects/ProjectCollection.astro';
+import ProjectUpdates from '../../components/projects/ProjectUpdates.astro';
+import SectionHeading from '../../components/ui/SectionHeading.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
 
 const data = await loadSiteData();
-const works = data.index.slugs.map((slug) => data.works[slug]);
+
+const projects = data.index.projects
+  .filter((item) => item.visibility === 'public')
+  .map((item) => data.projects[item.slug])
+  .filter((project) => Boolean(project));
+
 const documentsBySlug = Object.fromEntries(
   Object.entries(data.documents).map(([slug, documents]) => [
     slug,
@@ -16,86 +24,88 @@ const documentsBySlug = Object.fromEntries(
   ]),
 );
 
-const cardPropsOf = (work: Work) => {
-  const project = data.progress.projects[work.slug];
-  const journey = deriveJourney(work, project, documentsBySlug[work.slug] ?? []);
+const stats = deriveProjectStats(projects);
+const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
+const updates = deriveProjectUpdates(data.changelogs, data.projects, 3);
 
-  return {
-    work,
-    href: `/projects/${work.slug}/`,
-    coverUrl: getDataUrl(work.cover),
-    percent: calcPercent(project),
-    currentStageName: journey.currentStageName,
-    recentUpdate: journey.recentUpdate,
-  };
-};
-
-const title = '作品 — PLV Studio';
-const description = 'PLV Studio 的公开作品，按记录顺序展示状态、进度与最近更新。';
+const title = '项目 — PLV Studio';
+const description = 'PLV Studio 的全部公开项目：状态、阶段进度、核心功能与交付形态。';
 ---
 
 <PageLayout title={title} description={description}>
-  <div class="container projects-page">
-    <PageHeader
-      title="作品"
-      description="这里记录作品从需求到交付的完整过程。"
-      meta={`共 ${works.length} 个作品`}
+  <ProjectsHero total={stats.total} />
+
+  <section class="container projects-section" id="overview" data-reveal>
+    <SectionHeading
+      index="02"
+      title="项目概览"
+      description="每个项目只计入一个当前主状态，数量直接来自项目数据。"
     />
+    <ProjectOverview stats={stats} />
+  </section>
 
+  {
+    activeList.length > 0 && (
+      <section class="container projects-section" id="active" data-reveal>
+        <SectionHeading
+          index="03"
+          title="正在开发"
+          description="完整展示开发中的项目：当前阶段、阶段进度与最近一次更新。"
+        />
+        <div class="projects-active">
+          {activeList.slice(0, 2).map((item, index) => (
+            <ActiveProjectCard
+              item={item}
+              href={`/projects/${item.project.slug}/`}
+              index={String(index + 1).padStart(2, '0')}
+            />
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="container projects-section" id="collection" data-reveal>
+    <SectionHeading
+      index="04"
+      title="全部项目"
+      description="按状态与类型筛选，按更新时间排序，切换条件不刷新页面。"
+    />
     {
-      works.length > 0 ? (
-        <>
-          <div class="projects-grid">
-            {works.map((work) => (
-              <ProjectCard {...cardPropsOf(work)} />
-            ))}
-          </div>
-
-          <p class="projects-note">
-            每个作品都按八个阶段记录过程；进入详情页可查看设计文档、进度与验收信息。
-          </p>
-        </>
+      projects.length > 0 ? (
+        <ProjectCollection projects={projects} />
       ) : (
         <EmptyState
-          title="还没有公开作品"
-          description="新增作品只需在数据仓库的 works 目录登记，构建后会自动出现在这里。"
-          linkHref="/"
-          linkLabel="返回首页"
+          title="还没有公开项目"
+          description="项目上线后会出现在这里。"
+          linkHref="/about/"
+          linkLabel="了解工作室"
         />
       )
     }
-  </div>
+  </section>
+
+  {
+    updates.length > 0 && (
+      <section class="container projects-section" id="updates" data-reveal>
+        <SectionHeading
+          index="05"
+          title="项目动态"
+          description="最近发生的变化，按真实日期倒序排列。"
+        />
+        <ProjectUpdates updates={updates} />
+      </section>
+    )
+  }
 </PageLayout>
 
 <style>
-  .projects-page {
-    padding-block: var(--space-10) var(--space-12);
+  .projects-section {
+    margin-top: var(--section-spacing);
   }
 
-  .projects-grid {
+  .projects-active {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: var(--space-5);
-    margin-top: var(--space-8);
-  }
-
-  .projects-note {
-    margin: var(--space-10) 0 0;
-    padding-top: var(--space-4);
-    border-top: var(--border-width) solid var(--color-border);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-  }
-
-  @media (max-width: 47.999rem) {
-    .projects-page {
-      padding-block: var(--space-8) var(--space-10);
-    }
-
-    .projects-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-4);
-      margin-top: var(--space-6);
-    }
+    gap: var(--space-6);
   }
 </style>

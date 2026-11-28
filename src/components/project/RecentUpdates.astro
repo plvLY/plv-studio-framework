@@ -1,0 +1,171 @@
+---
+interface UpdateItem {
+  date: string;
+  title: string;
+  summary: string;
+  type: 'project' | 'engineering';
+  source: string;
+  href: string;
+}
+
+interface Props {
+  updates: readonly UpdateItem[];
+}
+
+const { updates } = Astro.props;
+
+const TYPE_LABELS: Record<UpdateItem['type'], string> = {
+  project: 'PROJECT',
+  engineering: 'ENGINEERING',
+};
+---
+
+<ol class="recent-updates">
+  {
+    updates.map((update) => (
+      <li class="recent-updates__item">
+        <time class="recent-updates__date" datetime={update.date}>
+          {update.date}
+        </time>
+
+        <div class="recent-updates__body">
+          <div class="recent-updates__meta">
+            <span class="recent-updates__type" data-type={update.type}>
+              {TYPE_LABELS[update.type]}
+            </span>
+            <span class="recent-updates__source">{update.source}</span>
+          </div>
+
+          <h3 class="recent-updates__title">
+            <a href={update.href}>{update.title}</a>
+          </h3>
+
+          <p class="recent-updates__summary">{update.summary}</p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .recent-updates {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .recent-updates__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-4) 0 var(--space-4) var(--space-6);
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .recent-updates__item:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .recent-updates__item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    left: 0;
+    border-left: var(--border-width) solid var(--color-border);
+  }
+
+  .recent-updates__item::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--space-4) + 5px);
+    left: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-brand);
+  }
+
+  .recent-updates__date {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .recent-updates__body {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .recent-updates__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .recent-updates__type {
+    padding: 2px 7px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-xs);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+
+  .recent-updates__type[data-type='project'] {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+
+  .recent-updates__source {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  .recent-updates__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-heading);
+  }
+
+  .recent-updates__title a {
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .recent-updates__title a:hover {
+    color: var(--color-brand);
+  }
+
+  .recent-updates__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  @media (max-width: 47.999rem) {
+    .recent-updates__item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+      padding-left: var(--space-5);
+    }
+
+    .recent-updates__date {
+      order: -1;
+    }
+  }
+</style>

@@ -8,40 +8,26 @@ interface Props {
 }
 
 const { profile } = Astro.props;
-// const positioning = profile.brand.positioning.split('（')[0].trim();
-const positioning = profile.brand.positioning.trim();
-
-const bioParts = profile.author.bio.split("，");
-const bioLead = bioParts[0].concat('，');
-const bioTail = bioParts.slice(1).join("");
+const kicker = profile.home.heroKicker.trim();
 ---
 
 <section class="hero">
   <div class="container hero__inner">
     <div class="hero__text">
-      <p class="hero__kicker">{positioning}</p>
+      <p class="hero__index" aria-hidden="true">00</p>
+      <p class="hero__brand">{profile.brand.studioName}</p>
+      <p class="hero__kicker">{kicker}</p>
 
       <h1 class="hero__title">
-        <span class="hero__title-line">{bioLead}</span>
-        {bioTail && (
-          <span class="hero__title-line hero__title-line--accent">
-            {bioTail}
-          </span>
-        )}
+        <span class="hero__title-line">{profile.home.heroTitle}</span>
       </h1>
 
       <p class="hero__subtitle">{profile.home.heroSubtitle}</p>
 
       <div class="hero__actions">
-        <Button href="#featured">探索精选作品</Button>
-        <Button variant="secondary" href="/about/">
-          了解工作方式 ↗
-        </Button>
+        <Button href="/projects/">探索项目</Button>
+        <Button variant="secondary" href="/engineering/">探索工程</Button>
       </div>
-      <p class="hero__author">
-        <span class="status__dot"></span>
-        {profile.author.name} · {profile.author.title}
-      </p>
     </div>
 
     <div class="hero__visual">
@@ -57,17 +43,36 @@ const bioTail = bioParts.slice(1).join("");
 
   .hero__inner {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: var(--space-16);
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    gap: var(--space-12);
     align-items: center;
   }
 
-  .hero__kicker {
+  .hero__index {
     margin: 0 0 var(--space-3);
-    color: var(--color-text-secondary);
+    color: var(--color-text-tertiary);
     font-family: var(--font-family-mono);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-regular);
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+  }
+
+  .hero__brand {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .hero__kicker {
+    margin: var(--space-2) 0 var(--space-4);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
@@ -78,18 +83,16 @@ const bioTail = bioParts.slice(1).join("");
     font-weight: var(--font-weight-bold);
     line-height: var(--line-height-tight);
     letter-spacing: -0.03em;
+    text-wrap: balance;
+    line-break: strict;
   }
 
   .hero__title-line {
     display: block;
   }
 
-  .hero__title-line--accent {
-    color: var(--color-brand);
-  }
-
   .hero__subtitle {
-    max-width: 34em;
+    max-width: 32em;
     margin: var(--space-6) 0 0;
     color: var(--color-text-secondary);
     font-size: var(--font-size-lg);
@@ -103,26 +106,9 @@ const bioTail = bioParts.slice(1).join("");
     margin-top: var(--space-8);
   }
 
-  .hero__author {
-    margin: var(--space-8) 0 0;
-    color: var(--color-text-tertiary);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    letter-spacing: 0.04em;
-  }
-
-  .status__dot {
-    margin-right: 5px;
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    background: var(--color-brand);
-    border-radius: 50% !important;
-  }
-
   .hero__visual {
     width: 100%;
-    max-width: 460px;
+    max-width: 480px;
     margin-left: auto;
   }
 
@@ -138,7 +124,7 @@ const bioTail = bioParts.slice(1).join("");
     }
 
     .hero__visual {
-      max-width: 360px;
+      max-width: 320px;
       margin-inline: auto;
     }
   }

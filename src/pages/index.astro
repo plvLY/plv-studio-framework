@@ -1,23 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
-import {
-  deriveActiveProjects,
-  deriveFeatured,
-  deriveProjectStats,
-  deriveProjectUpdates,
-} from '../lib/derive';
-import { engineeringItemsOf, selectFeatured } from '../lib/engineering';
+import { deriveFeatured, deriveProjectStats, deriveProjectUpdates } from '../lib/derive';
+import { selectFeatured } from '../lib/engineering';
 import Hero from '../components/project/Hero.astro';
-import LiveStats from '../components/project/LiveStats.astro';
+import StudioOverview from '../components/project/StudioOverview.astro';
 import FeaturedCard from '../components/project/FeaturedCard.astro';
-import ProjectCard from '../components/project/ProjectCard.astro';
-import ActiveProjectCard from '../components/projects/ActiveProjectCard.astro';
-import ProjectUpdates from '../components/projects/ProjectUpdates.astro';
+import RecentUpdates from '../components/project/RecentUpdates.astro';
 import EngineeringPreview from '../components/engineering/EngineeringPreview.astro';
-import WorkflowSection from '../components/engineering/WorkflowSection.astro';
 import SectionHeading from '../components/ui/SectionHeading.astro';
 import EmptyState from '../components/ui/EmptyState.astro';
+
+/** 首页各区块的展示上限，仅控制展示数量，不写入具体内容。 */
+const FEATURED_PROJECT_LIMIT = 2;
+const ENGINEERING_HIGHLIGHT_LIMIT = 2;
+const RECENT_UPDATE_LIMIT = 3;
 
 const data = await loadSiteData();
 
@@ -26,60 +23,41 @@ const projects = data.index.projects
   .map((item) => data.projects[item.slug])
   .filter((project) => Boolean(project));
 
-const documentsBySlug = Object.fromEntries(
-  Object.entries(data.documents).map(([slug, documents]) => [
-    slug,
-    documents.map((document) => document.meta),
-  ]),
-);
-
-const publicDocuments = Object.values(documentsBySlug).reduce(
-  (total, documents) => total + documents.filter((document) => document.visibility === 'public').length,
-  0,
-);
-
 const stats = deriveProjectStats(projects);
-
-const recentUpdate = projects.reduce<string | null>((latest, project) => {
-  const changelog = data.changelogs[project.slug] ?? null;
-  const documents = documentsBySlug[project.slug] ?? [];
-  const projectLatest = [project.updatedAt, ...(changelog?.entries.map((entry) => entry.date) ?? []), ...documents.map((document) => document.date)]
-    .filter(Boolean)
-    .sort()
-    .at(-1);
-
-  if (!projectLatest) {
-    return latest;
-  }
-
-  return !latest || projectLatest > latest ? projectLatest : latest;
-}, null);
-
-const featuredAll = deriveFeatured(projects);
-const featured = featuredAll.length > 0 ? featuredAll : projects.slice(0, 2);
-const [featuredMain, ...featuredRest] = featured;
-
-const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
-const active = activeList.slice(0, 3);
-
-const updates = deriveProjectUpdates(data.changelogs, data.projects, 5);
-
 const engineeringItems = data.engineering?.items ?? [];
-const engineeringModels = selectFeatured(engineeringItemsOf(engineeringItems, 'models'), 3);
-const engineeringPractices = selectFeatured(
-  engineeringItemsOf(engineeringItems, 'practices'),
-  4,
-);
-const engineeringStandards = selectFeatured(
-  engineeringItemsOf(engineeringItems, 'standards'),
-  4,
-);
-const engineeringProcesses = selectFeatured(
-  engineeringItemsOf(engineeringItems, 'workflows'),
-  2,
-);
-const hasEngineeringPreview =
-  engineeringModels.length + engineeringPractices.length + engineeringStandards.length > 0;
+const engineeringCategories = data.engineering?.index.categories ?? [];
+
+const featured = deriveFeatured(projects).slice(0, FEATURED_PROJECT_LIMIT);
+/** 1 个项目横向档案卡；2 个一大一小；更多则三列网格。 */
+const featuredVariant = featured.length === 1 ? 'archive' : 'tile';
+const featuredLayout =
+  featured.length === 1 ? 'archive' : featured.length === 2 ? 'duo' : 'tile';
+const engineeringHighlights = selectFeatured(engineeringItems, ENGINEERING_HIGHLIGHT_LIMIT);
+
+const categoryNameOf = (id: string) =>
+  engineeringCategories.find((category) => category.id === id)?.name ?? id;
+
+// Recent Updates：合并项目动态与工程动态，按真实日期倒序，只保留摘要与入口。
+const recentUpdates = [
+  ...deriveProjectUpdates(data.changelogs, data.projects).map((update) => ({
+    date: update.date,
+    title: update.title,
+    summary: update.note,
+    type: 'project' as const,
+    source: update.projectTitle,
+    href: `/projects/${update.slug}/`,
+  })),
+  ...(data.engineering?.updates ?? []).map((update) => ({
+    date: update.date,
+    title: update.title,
+    summary: update.summary,
+    type: 'engineering' as const,
+    source: categoryNameOf(update.category),
+    href: update.href ?? `/engineering/${update.category}/`,
+  })),
+]
+  .sort((left, right) => right.date.localeCompare(left.date))
+  .slice(0, RECENT_UPDATE_LIMIT);
 
 const title = 'PLV Studio — 个人研发工作室';
 const description = data.profile.seo.defaultDescription;
@@ -88,92 +66,66 @@ const description = data.profile.seo.defaultDescription;
 <BaseLayout title={title} description={description}>
   <Hero profile={data.profile} />
 
-  <section class="container home-section" id="snapshot" data-reveal>
+  <section class="container home-section home-section--overview" id="overview" data-reveal>
     <SectionHeading
       index="01"
+      kicker="STUDIO OVERVIEW"
       title="工作室概览"
-      description="作品、阶段与文档数量均来自站内真实记录，不合并、不推断。"
     />
-    <LiveStats stats={stats} publicDocuments={publicDocuments} recentUpdate={recentUpdate} />
+    <StudioOverview
+      intro={data.profile.brand.intro ?? data.profile.brand.positioning}
+      projects={stats.total}
+      delivered={stats.delivered}
+      engineering={engineeringItems.length}
+    />
   </section>
 
-  <section class="container home-section" id="featured" data-reveal>
+  <section class="container home-section" id="projects" data-reveal>
     <SectionHeading
       index="02"
+      kicker="SELECTED PROJECTS"
       title="精选项目"
-      description="用一个完整案例，看清从需求、设计到上线验收的真实过程。"
+      description="少量具有代表性的项目，完整项目集合见项目模块。"
       linkHref="/projects/"
+      linkLabel="查看全部项目"
     />
     {
-      featuredMain ? (
-        <div class:list={['featured-layout', { 'featured-layout--single': featuredRest.length === 0 }]}>
-          <div class="featured-main">
+      featured.length > 0 ? (
+        <div class:list={['featured-grid', `featured-grid--${featuredLayout}`]}>
+          {featured.map((project) => (
             <FeaturedCard
-              project={featuredMain}
-              href={`/projects/${featuredMain.slug}/`}
-              coverUrl={getDataUrl(featuredMain.cover)}
-              index="01"
+              project={project}
+              href={`/projects/${project.slug}/`}
+              coverUrl={getDataUrl(project.cover)}
+              variant={featuredVariant}
             />
-          </div>
-
-          {featuredRest.length > 0 && (
-            <div class="featured-band">
-              {featuredRest.map((project) => (
-                <div class="featured-band__item">
-                  <ProjectCard
-                    project={project}
-                    href={`/projects/${project.slug}/`}
-                    coverUrl={getDataUrl(project.cover)}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
+          ))}
         </div>
       ) : (
         <EmptyState
-          title="还没有公开项目"
-          description="项目上线后会出现在这里。"
-          linkHref="/about/"
-          linkLabel="了解工作室"
+          title="还没有精选项目"
+          description="项目标记为精选后会出现在这里。"
+          linkHref="/projects/"
+          linkLabel="浏览项目"
         />
       )
     }
   </section>
 
-  {
-    active.length > 0 && (
-      <section class="container home-section" data-reveal>
-        <SectionHeading
-          index="03"
-          title="正在开发"
-          description="进度、阶段与最近更新都按真实状态展示，不合并、不粉饰。"
-          linkHref="/projects/"
-          linkLabel={`${activeList.length} 个进行中`}
-        />
-        <div class="developing-grid">
-          {active.map((item) => (
-            <ActiveProjectCard item={item} href={`/projects/${item.project.slug}/`} />
-          ))}
-        </div>
-      </section>
-    )
-  }
-
-  <section class="container home-section" data-reveal>
+  <section class="container home-section" id="engineering" data-reveal>
     <SectionHeading
-      index="04"
-      title="工程实践"
-      description="模型、方法与规范来自真实项目，并持续接受验证。这里只展示当前精选内容。"
+      index="03"
+      kicker="ENGINEERING PREVIEW"
+      title="工程预览"
+      description="工作室的工程理念，以及少量有代表性的工程内容。"
       linkHref="/engineering/"
       linkLabel="进入工程"
     />
     {
-      hasEngineeringPreview ? (
+      data.engineering ? (
         <EngineeringPreview
-          models={engineeringModels}
-          practices={engineeringPractices}
-          standards={engineeringStandards}
+          intro={data.engineering.index.intro ?? '工程体系整理中。'}
+          items={engineeringHighlights}
         />
       ) : (
         <EmptyState
@@ -187,39 +139,20 @@ const description = data.profile.seo.defaultDescription;
   </section>
 
   {
-    updates.length > 0 && (
-      <section class="container home-section" data-reveal>
+    recentUpdates.length > 0 && (
+      <section class="container home-section" id="updates" data-reveal>
         <SectionHeading
-          index="05"
-          title="项目动态"
-          description="按真实日期记录最近发生的变化，完整记录保留在项目详情页。"
+          index="04"
+          kicker="RECENT UPDATES"
+          title="近期动态"
+          description="项目与工程最近发生的变化，完整记录保留在对应模块。"
+          linkHref="/projects/"
+          linkLabel="查看项目动态"
         />
-        <ProjectUpdates updates={updates} />
+        <RecentUpdates updates={recentUpdates} />
       </section>
     )
   }
-
-  <section class="container home-section" data-reveal>
-    <SectionHeading
-      index="06"
-      title="工程流程"
-      description="工作室如何组织与推进工作，以及一个项目如何从需求走向交付。"
-      linkHref="/engineering/workflows/"
-      linkLabel="查看完整流程"
-    />
-    {
-      engineeringProcesses.length > 0 ? (
-        <WorkflowSection processes={engineeringProcesses} compact />
-      ) : (
-        <EmptyState
-          title="流程内容整理中"
-          description="工作流程与开发流程会在整理完成后出现在这里。"
-          linkHref="/engineering/"
-          linkLabel="查看工程"
-        />
-      )
-    }
-  </section>
 </BaseLayout>
 
 <style>
@@ -227,49 +160,51 @@ const description = data.profile.seo.defaultDescription;
     margin-top: var(--section-spacing);
   }
 
-  .featured-layout {
+  .home-section--overview {
+    margin-top: var(--space-24);
+  }
+
+  .featured-grid {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     gap: var(--space-6);
+    align-items: stretch;
+  }
+
+  /* 2 个项目：一大一小编辑式布局 */
+  .featured-grid--duo {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: start;
   }
 
-  .featured-layout--single {
+  .featured-grid--duo > :first-child :global(.featured-card__image) {
+    aspect-ratio: 16 / 9;
+  }
+
+  .featured-grid--duo > :first-child .featured-card__title {
+    font-size: 24px;
+  }
+
+  /* 3 个及以上项目：三列网格 */
+  .featured-grid--tile {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* 单个项目：横向档案卡 */
+  .featured-grid--archive {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .featured-layout--single .featured-main {
-    max-width: 860px;
-  }
-
-  .featured-band {
-    display: flex;
-    gap: var(--space-4);
-    overflow-x: auto;
-    padding-bottom: var(--space-2);
-    scroll-snap-type: x mandatory;
-  }
-
-  .featured-band__item {
-    flex: 0 0 min(300px, 85%);
-    scroll-snap-align: start;
-  }
-
-  .developing-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: var(--space-6);
+    max-width: 1000px;
   }
 
   @media (max-width: 63.999rem) {
-    .featured-layout {
+    .featured-grid--tile,
+    .featured-grid--duo {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 47.999rem) {
-    .developing-grid {
-      gap: var(--space-4);
+    .featured-grid--tile {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

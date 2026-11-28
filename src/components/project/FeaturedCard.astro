@@ -1,48 +1,69 @@
 ---
+import { Image } from 'astro:assets';
 import type { Project } from '../../lib/contracts';
-import ProjectStatusBadge from '../projects/ProjectStatusBadge.astro';
-import TechBadge from '../ui/TechBadge.astro';
+import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../../lib/constants';
 
 interface Props {
   project: Project;
   href: string;
   coverUrl: string;
-  /** 主推项目编号，例如 01。 */
-  index?: string;
+  /** archive：单个项目时的横向档案卡；tile：2 ~ 3 个项目时的网格卡。 */
+  variant?: 'archive' | 'tile';
 }
 
-const { project, href, coverUrl, index } = Astro.props;
-const tags = project.techStack.slice(0, 4);
+const { project, href, coverUrl, variant = 'tile' } = Astro.props;
+
+const code = project.code ?? project.slug.toUpperCase();
+const tags = project.techStack.slice(0, 2);
 ---
 
-<article class="featured-card">
-  <div class="featured-card__cover">
-    <img
-      src={coverUrl}
-      alt={project.coverAlt}
-      width="1280"
-      height="720"
-      loading="lazy"
-      decoding="async"
-    />
+<article class:list={['featured-card', `featured-card--${variant}`]}>
+  <div class="featured-card__media">
+    <div class="featured-card__shot">
+      <span class="featured-card__frame" aria-hidden="true"></span>
+      <Image
+        class="featured-card__image"
+        src={coverUrl}
+        alt={project.coverAlt}
+        inferSize
+        widths={[320, 640, 1280]}
+        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 45vw, 480px"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
   </div>
 
   <div class="featured-card__body">
     <div class="featured-card__meta">
-      {index && <span class="featured-card__index">{index}</span>}
-      <ProjectStatusBadge status={project.status} />
+      <span class="featured-card__code">{code}</span>
+      <span class="featured-card__status" data-status={project.status}>
+        <span class="featured-card__dot" aria-hidden="true"></span>
+        {PROJECT_STATUS_LABELS[project.status]}
+      </span>
     </div>
 
     <h3 class="featured-card__title">
       <a class="featured-card__link" href={href}>{project.title}</a>
     </h3>
+
     <p class="featured-card__summary">{project.summary}</p>
 
-    <div class="featured-card__footer">
-      <ul class="featured-card__tags" aria-label="技术栈">
-        {tags.map((tag) => <li><TechBadge label={tag} /></li>)}
+    <p class="featured-card__cta" aria-hidden="true">探索项目 →</p>
+
+    <div class="featured-card__foot">
+      <ul class="featured-card__tags" aria-label="项目类型与技术栈">
+        <li>{PROJECT_TYPE_LABELS[project.type]}</li>
+        {tags.map((tag) => <li>{tag}</li>)}
       </ul>
-      <span class="featured-card__more" aria-hidden="true">查看项目 →</span>
+
+      {
+        variant === 'archive' && (
+          <time class="featured-card__date" datetime={project.updatedAt}>
+            {project.updatedAt}
+          </time>
+        )
+      }
     </div>
   </div>
 </article>
@@ -50,21 +71,14 @@ const tags = project.techStack.slice(0, 4);
 <style>
   .featured-card {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    display: grid;
     border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
     background: var(--color-surface-raised);
-    transition:
-      border-color var(--transition-fast),
-      transform var(--transition-fast);
+    transition: border-color 0.3s ease;
   }
 
-  .featured-card:hover,
-  .featured-card:focus-within {
-    border-color: var(--color-border-strong);
-    transform: translateY(-2px);
+  .featured-card:hover {
+    border-color: var(--color-text-primary);
   }
 
   .featured-card:focus-within {
@@ -72,56 +86,104 @@ const tags = project.techStack.slice(0, 4);
     outline-offset: 3px;
   }
 
-  .featured-card__cover {
+  .featured-card__media {
     position: relative;
-    aspect-ratio: 2.4 / 1;
-    overflow: hidden;
-    border-bottom: var(--border-width) solid var(--color-border);
     background: var(--color-surface);
   }
 
-  .featured-card__cover img {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform var(--transition-base);
+  .featured-card__shot {
+    position: relative;
+    padding: 8px;
   }
 
-  .featured-card:hover .featured-card__cover img,
-  .featured-card:focus-within .featured-card__cover img {
-    transform: scale(1.02);
+  /* 错位线框：默认与截图错开，悬停时向截图收拢 */
+  .featured-card__frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 16px;
+    bottom: 16px;
+    border: var(--border-width) solid var(--color-border);
+    transition: all 0.3s ease;
+    pointer-events: none;
+  }
+
+  .featured-card:hover .featured-card__frame {
+    right: 8px;
+    bottom: 8px;
+    border-color: var(--color-text-primary);
+  }
+
+  :global(.featured-card__image) {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    height: auto;
+    object-fit: cover;
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-surface-raised);
+    transform: translate(8px, 8px);
   }
 
   .featured-card__body {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-6);
+    min-width: 0;
   }
 
   .featured-card__meta {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
-  }
-
-  .featured-card__index {
-    color: var(--color-brand);
+    margin-bottom: var(--space-4);
+    color: var(--color-text-secondary);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
+  }
+
+  .featured-card__code {
+    color: var(--color-brand);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.03em;
+  }
+
+  .featured-card__status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .featured-card__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-text-tertiary);
+  }
+
+  .featured-card__status[data-status='developing'] .featured-card__dot,
+  .featured-card__status[data-status='validating'] .featured-card__dot {
+    background: var(--color-warning);
+  }
+
+  .featured-card__status[data-status='delivered'] .featured-card__dot,
+  .featured-card__status[data-status='running'] .featured-card__dot {
+    background: var(--color-success);
+  }
+
+  .featured-card__status[data-status='iterating'] .featured-card__dot {
+    background: var(--color-brand);
   }
 
   .featured-card__title {
-    margin: 0;
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-heading);
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-family-serif);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.2;
     letter-spacing: -0.02em;
   }
 
@@ -137,64 +199,128 @@ const tags = project.techStack.slice(0, 4);
   }
 
   .featured-card__summary {
-    display: -webkit-box;
-    overflow: hidden;
-    margin: 0;
+    margin: 0 0 var(--space-4);
     color: var(--color-text-secondary);
-    font-size: var(--font-size-base);
-    line-height: var(--line-height-body);
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
   }
 
-  .featured-card__footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-top: auto;
-    padding-top: var(--space-2);
+  .featured-card__cta {
+    margin: 0 0 var(--space-6);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
   }
 
   .featured-card__tags {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .featured-card__more {
-    color: var(--color-brand);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
+  .featured-card__tags li {
+    padding: 4px 8px;
+    border: var(--border-width) solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .featured-card__date {
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .featured-card:hover .featured-card__cover img,
-    .featured-card:focus-within .featured-card__cover img {
-      transform: none;
+  /* 单个项目：横向档案卡（左图右文） */
+  .featured-card--archive {
+    grid-template-columns: 1.2fr 1fr;
+    max-width: 1000px;
+  }
+
+  .featured-card--archive .featured-card__media {
+    padding: 32px;
+    border-right: var(--border-width) solid var(--color-border);
+  }
+
+  .featured-card--archive .featured-card__body {
+    justify-content: flex-start;
+    padding: 40px;
+  }
+
+  .featured-card--archive .featured-card__title {
+    font-size: 28px;
+  }
+
+  .featured-card--archive .featured-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: auto;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  /* 2 ~ 3 个项目：网格卡（上图下文） */
+  .featured-card--tile .featured-card__media {
+    padding: var(--space-6);
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .featured-card--tile .featured-card__body {
+    padding: var(--space-5);
+  }
+
+  .featured-card--tile .featured-card__title {
+    font-size: var(--font-size-xl);
+  }
+
+  .featured-card--tile .featured-card__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .featured-card--tile .featured-card__foot {
+    margin-top: auto;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  @media (max-width: 47.999rem) {
+    .featured-card--archive {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .featured-card--archive .featured-card__media {
+      padding: var(--space-6);
+      border-right: none;
+      border-bottom: var(--border-width) solid var(--color-border);
+    }
+
+    .featured-card--archive .featured-card__body {
+      padding: var(--space-6);
+    }
+
+    .featured-card--archive .featured-card__title {
+      font-size: var(--font-size-2xl);
     }
   }
 
   @media (max-width: 47.999rem) {
-    .featured-card__cover {
-      aspect-ratio: 16 / 9;
-    }
-
-    .featured-card__body {
-      padding: var(--space-5);
-    }
-
-    .featured-card__title {
-      font-size: var(--font-size-xl);
-    }
-
-    .featured-card__summary {
-      font-size: var(--font-size-sm);
+    .featured-card--archive .featured-card__foot {
+      flex-wrap: wrap;
+      gap: var(--space-2);
     }
   }
 </style>

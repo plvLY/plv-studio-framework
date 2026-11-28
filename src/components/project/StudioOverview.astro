@@ -1,0 +1,136 @@
+---
+interface Props {
+  intro: string;
+  projects: number;
+  delivered: number;
+  engineering: number;
+}
+
+const { intro, projects, delivered, engineering } = Astro.props;
+
+const stats = [
+  {
+    value: String(projects).padStart(2, '0'),
+    label: '项目总数',
+    desc: '正式纳入管理的公开项目',
+  },
+  {
+    value: String(delivered).padStart(2, '0'),
+    label: '已交付项目',
+    desc: '完成约定开发与交付的项目',
+  },
+  {
+    value: String(engineering).padStart(2, '0'),
+    label: '工程实践',
+    desc: '已整理的可复用实践与模型',
+  },
+];
+---
+
+<div class="studio-overview">
+  <p class="studio-overview__intro">{intro}</p>
+
+  <ul class="studio-overview__stats" aria-label="工作室统计数据">
+    {
+      stats.map((stat) => (
+        <li class="studio-overview__item">
+          <span class="studio-overview__value">{stat.value}</span>
+          <span class="studio-overview__label">{stat.label}</span>
+          <span class="studio-overview__desc">{stat.desc}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <p class="studio-overview__foot">
+    以上数据来自数据仓库，随内容更新自动变化。
+  </p>
+</div>
+
+<style>
+  .studio-overview {
+    padding: 0 0 var(--space-5);
+  }
+
+  .studio-overview__intro {
+    max-width: 56em;
+    margin: 0 0 var(--space-10);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: 1.9;
+  }
+
+  .studio-overview__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .studio-overview__item {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    padding-left: var(--space-6);
+    border-left: var(--border-width) solid var(--color-border);
+  }
+
+  .studio-overview__item:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .studio-overview__value {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: 40px;
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .studio-overview__label {
+    margin-top: var(--space-2);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .studio-overview__desc {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+  }
+
+  .studio-overview__foot {
+    margin: var(--space-8) 0 0;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  @media (max-width: 47.999rem) {
+    .studio-overview__intro {
+      margin-bottom: var(--space-8);
+    }
+
+    .studio-overview__stats {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-overview__item {
+      padding: var(--space-4) 0;
+      border-left: 0;
+      border-top: var(--border-width) solid var(--color-border);
+    }
+
+    .studio-overview__item:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+  }
+</style>

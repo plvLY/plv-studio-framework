@@ -2,134 +2,135 @@
 import type { EngineeringItem } from '../../lib/contracts';
 
 interface Props {
-  models: readonly EngineeringItem[];
-  practices: readonly EngineeringItem[];
-  standards: readonly EngineeringItem[];
+  intro: string;
+  items: readonly EngineeringItem[];
 }
 
-const { models, practices, standards } = Astro.props;
+const { intro, items } = Astro.props;
 
-const columns = [
-  { id: 'models', title: '精选模型', href: '/engineering/models/', items: models },
-  { id: 'practices', title: '实践方法', href: '/engineering/practices/', items: practices },
-  { id: 'standards', title: '技术规范', href: '/engineering/standards/', items: standards },
-];
+const CATEGORY_LABELS: Record<EngineeringItem['category'], string> = {
+  workflows: '工作流程',
+  models: '工程模型',
+  practices: '实践方法',
+  standards: '技术规范',
+};
 ---
 
 <div class="engineering-preview">
-  {
-    columns.map((column) => (
-      <section class="preview-column" aria-labelledby={`preview-${column.id}`}>
-        <header class="preview-column__head">
-          <h3 class="preview-column__title" id={`preview-${column.id}`}>
-            {column.title}
-          </h3>
-          <a class="preview-column__more" href={column.href}>
-            全部 <span aria-hidden="true">→</span>
-          </a>
-        </header>
+  <div class="engineering-preview__intro-wrap">
+    <p class="engineering-preview__intro">{intro}</p>
+  </div>
 
-        <ul class="preview-column__list">
-          {column.items.map((item) => (
-            <li class="preview-column__item">
-              <a class="preview-column__link" href={`/engineering/${item.category}/${item.id}/`}>
-                <span class="preview-column__name">{item.title}</span>
-                <span class="preview-column__summary">{item.summary}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))
+  {
+    items.length > 0 && (
+      <ul class="engineering-preview__highlights">
+        {items.map((item) => (
+          <li class="engineering-preview__item">
+            <a
+              class="engineering-preview__link"
+              href={`/engineering/${item.category}/${item.id}/`}
+            >
+              <span class="engineering-preview__type">{CATEGORY_LABELS[item.category]}</span>
+              <span class="engineering-preview__title">{item.title}</span>
+              <span class="engineering-preview__summary">{item.summary}</span>
+              <span class="engineering-preview__more">查看详情 →</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
   }
 </div>
 
 <style>
   .engineering-preview {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: var(--space-10);
+    padding: var(--space-8);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
   }
 
-  .preview-column {
+  .engineering-preview__intro-wrap {
     min-width: 0;
-    padding-top: var(--space-3);
-    border-top: 2px solid var(--color-border-strong);
   }
 
-  .preview-column__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
-  .preview-column__title {
+  .engineering-preview__intro {
+    max-width: 32em;
     margin: 0;
+    color: var(--color-text-secondary);
     font-size: var(--font-size-base);
-    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-body);
   }
 
-  .preview-column__more {
-    flex-shrink: 0;
-    color: var(--color-text-tertiary);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    text-decoration: none;
-    transition: color var(--transition-fast);
-  }
-
-  .preview-column__more:hover {
-    color: var(--color-brand);
-  }
-
-  .preview-column__list {
+  .engineering-preview__highlights {
     display: grid;
-    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
     padding: 0;
+    border-top: var(--border-width) solid var(--color-border-strong);
     list-style: none;
   }
 
-  .preview-column__item {
+  .engineering-preview__item {
     min-width: 0;
   }
 
-  .preview-column__link {
+  .engineering-preview__item + .engineering-preview__item {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .engineering-preview__link {
     display: grid;
-    gap: 2px;
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-width) solid var(--color-border);
+    gap: var(--space-2);
+    height: 100%;
+    padding: var(--space-4) 0;
     text-decoration: none;
   }
 
-  .preview-column__name {
+  .engineering-preview__type {
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .engineering-preview__title {
     color: var(--color-text-primary);
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
-    line-height: 1.5;
+    line-height: var(--line-height-heading);
     transition: color var(--transition-fast);
   }
 
-  .preview-column__link:hover .preview-column__name {
+  .engineering-preview__link:hover .engineering-preview__title {
     color: var(--color-brand);
   }
 
-  .preview-column__summary {
-    display: -webkit-box;
-    overflow: hidden;
+  .engineering-preview__summary {
     color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .engineering-preview__more {
+    margin-top: auto;
+    padding-top: var(--space-1);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
-    line-height: 1.6;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  }
+
+  .engineering-preview__link:hover .engineering-preview__more {
+    color: var(--color-brand);
   }
 
   @media (max-width: 63.999rem) {
     .engineering-preview {
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-8);
+      gap: var(--space-6);
+      padding: var(--space-6);
     }
   }
 </style>

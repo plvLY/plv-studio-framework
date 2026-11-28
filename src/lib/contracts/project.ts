@@ -221,6 +221,8 @@ export const projectSchema = z
     slug: slugSchema,
     title: nonEmptyString,
     subtitle: z.string().optional(),
+    /** 项目编号，用于卡片与档案展示；缺省时回退到 slug 大写。 */
+    code: z.string().optional(),
     summary: nonEmptyString,
     description: nonEmptyString,
     type: projectTypeSchema,

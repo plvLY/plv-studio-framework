@@ -26,6 +26,8 @@ export const profileSchema = z.strictObject({
     studioName: nonEmptyString,
     slogan: nonEmptyString,
     positioning: nonEmptyString,
+    /** 工作室简介，用于首页 Studio Overview。 */
+    intro: z.string().optional(),
   }),
   author: z.strictObject({
     name: nonEmptyString,

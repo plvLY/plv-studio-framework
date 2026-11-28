@@ -1,113 +1,121 @@
-<svg
-  viewBox="0 0 480 480"
-  fill="none"
-  xmlns="http://www.w3.org/2000/svg"
-  role="img"
-  aria-label="几何构成图案：方与圆，坐标与轨迹"
->
-  <!-- 网格 -->
-  <g stroke="#d9d3c6" stroke-width="1">
-    <path d="M60 40V440M120 40V440M180 40V440M240 40V440M300 40V440M360 40V440M420 40V440" />
-    <path d="M40 60H440M40 120H440M40 180H440M40 240H440M40 300H440M40 360H440M40 420H440" />
-  </g>
-  <rect
-    x="40"
-    y="40"
-    width="400"
-    height="400"
-    stroke="#c9c2b2"
-    stroke-width="1.5"
-  />
-  <!-- 坐标轴 -->
-  <path d="M240 40V440M40 240H440" stroke="#1c1a17" stroke-width="1.5" />
-  <!-- 缓慢旋转的刻度环 -->
-  <g class="spin-slow" stroke="#96907f" stroke-width="1" stroke-dasharray="2 9">
-    <circle cx="240" cy="240" r="128" />
-  </g>
-  <!-- 主圆 -->
-  <circle cx="240" cy="240" r="92" stroke="#1c1a17" stroke-width="2" />
-  <!-- 反向旋转的小弧 -->
-  <g class="spin-rev">
-    <path
-      d="M 240 132 A 108 108 0 0 1 348 240"
-      stroke="#c24d2c"
-      stroke-width="2.5"
-    />
-    <circle cx="240" cy="132" r="4" fill="#1c1a17" />
-  </g>
-  <!-- 橙色主方块：产品 -->
-  <rect x="296" y="206" width="104" height="104" fill="#c24d2c" />
-  <rect
-    x="296"
-    y="206"
-    width="104"
-    height="104"
-    stroke="#1c1a17"
-    stroke-width="1.5"
-  />
-  <!-- 空心方块：想法 -->
-  <rect
-    x="148"
-    y="296"
-    width="76"
-    height="76"
-    stroke="#1c1a17"
-    stroke-width="2"
-  />
-  <!-- 中心点与脉冲 -->
-  <circle cx="240" cy="240" r="7" fill="#c24d2c" />
-  <circle
-    class="pulse"
-    cx="240"
-    cy="240"
-    r="15"
-    stroke="#c24d2c"
-    stroke-width="1.5"
-  />
-  <!-- 轴端标记 -->
-  <circle cx="240" cy="40" r="4" fill="#1c1a17" />
-  <circle cx="440" cy="240" r="4" fill="#1c1a17" />
-  <circle cx="240" cy="440" r="4" fill="#1c1a17" />
-  <circle cx="40" cy="240" r="4" fill="#1c1a17" />
-  <!-- 标注 -->
-  <text
-    x="304"
-    y="196"
-    font-family="monospace"
-    font-size="11"
-    fill="#96907f"
-    letter-spacing="2"
+<div class="hero-visual">
+  <svg
+    class="hero-visual__svg"
+    viewBox="0 0 480 480"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    role="img"
+    aria-label="几何构成图案：方与圆，坐标与轨迹"
   >
-    作品
-  </text>
-  <text
-    x="148"
-    y="390"
-    font-family="monospace"
-    font-size="11"
-    fill="#96907f"
-    letter-spacing="2"
-  >
-    想法
-  </text>
-  <text
-    x="206"
-    y="228"
-    font-family="monospace"
-    font-size="11"
-    fill="#96907f"
-    letter-spacing="2"
-  >
-    过程
-  </text>
-</svg>
-<div class="art-cap">构建. 记录. 交付</div>
+    <g class="hero-visual__grid">
+      <path d="M60 40V440M120 40V440M180 40V440M240 40V440M300 40V440M360 40V440M420 40V440" />
+      <path d="M40 60H440M40 120H440M40 180H440M40 240H440M40 300H440M40 360H440M40 420H440" />
+    </g>
+    <rect class="hero-visual__frame" x="40" y="40" width="400" height="400" />
+    <path class="hero-visual__axis" d="M240 40V440M40 240H440" />
+    <g class="hero-visual__ring" stroke-dasharray="2 9">
+      <circle cx="240" cy="240" r="128" />
+    </g>
+    <circle class="hero-visual__axis" cx="240" cy="240" r="92" />
+    <g class="hero-visual__accent-stroke">
+      <path d="M 240 132 A 108 108 0 0 1 348 240" stroke-width="2.5" />
+      <circle cx="240" cy="132" r="4" fill="var(--art-axis)" stroke="none" />
+    </g>
+    <rect class="hero-visual__accent-fill" x="296" y="206" width="104" height="104" />
+    <rect class="hero-visual__frame" x="296" y="206" width="104" height="104" />
+    <rect class="hero-visual__outline" x="148" y="296" width="76" height="76" />
+    <circle class="hero-visual__accent-fill" cx="240" cy="240" r="7" />
+    <circle class="hero-visual__accent-stroke" cx="240" cy="240" r="15" />
+    <g class="hero-visual__axis-dot">
+      <circle cx="240" cy="40" r="4" />
+      <circle cx="440" cy="240" r="4" />
+      <circle cx="240" cy="440" r="4" />
+      <circle cx="40" cy="240" r="4" />
+    </g>
+    <g class="hero-visual__label">
+      <text x="304" y="196">作品</text>
+      <text x="148" y="390">想法</text>
+      <text x="206" y="228">过程</text>
+    </g>
+  </svg>
+  <p class="hero-visual__cap">构建. 记录. 交付</p>
+</div>
 
 <style>
-  .art-cap {
-    text-align: center;
+  .hero-visual {
+    --art-grid: color-mix(in srgb, var(--color-border) 65%, var(--color-text-tertiary));
+    --art-frame: color-mix(in srgb, var(--color-border) 50%, var(--color-text-tertiary));
+    --art-axis: var(--color-text-primary);
+    --art-accent: var(--color-brand);
+    --art-muted: var(--color-text-tertiary);
+
+    display: block;
+    width: 100%;
+  }
+
+  .hero-visual__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .hero-visual__grid {
+    fill: none;
+    stroke: var(--art-grid);
+    stroke-width: 1;
+  }
+
+  .hero-visual__frame {
+    fill: none;
+    stroke: var(--art-frame);
+    stroke-width: 1.5;
+  }
+
+  .hero-visual__axis {
+    fill: none;
+    stroke: var(--art-axis);
+    stroke-width: 1.5;
+  }
+
+  .hero-visual__ring {
+    fill: none;
+    stroke: var(--art-muted);
+    stroke-width: 1;
+  }
+
+  .hero-visual__outline {
+    fill: none;
+    stroke: var(--art-axis);
+    stroke-width: 2;
+  }
+
+  .hero-visual__accent-fill {
+    fill: var(--art-accent);
+  }
+
+  .hero-visual__accent-stroke {
+    fill: none;
+    stroke: var(--art-accent);
+    stroke-width: 1.5;
+  }
+
+  .hero-visual__axis-dot {
+    fill: var(--art-axis);
+  }
+
+  .hero-visual__label {
+    fill: var(--art-muted);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+
+  .hero-visual__cap {
+    margin: var(--space-3) 0 0;
+    color: var(--art-muted);
+    font-family: var(--font-family-mono);
     font-size: 11.5px;
     letter-spacing: 2px;
-    color: #96907f;
+    text-align: center;
   }
 </style>

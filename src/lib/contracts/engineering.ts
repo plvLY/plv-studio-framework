@@ -64,6 +64,8 @@ const itemSchema = z
 export const engineeringIndexSchema = z
   .strictObject({
     schemaVersion: schemaVersionSchema,
+    /** 工程体系简介，用于首页 Engineering Preview。 */
+    intro: z.string().optional(),
     categories: z.array(categorySchema).min(1, '至少 1 个分类'),
     items: z.array(itemSchema).default([]),
   })

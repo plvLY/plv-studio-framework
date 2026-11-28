@@ -280,10 +280,10 @@ samp {
 /* 区块渐显：只有在 JS 确认可用后才加 reveal-ready，无 JS 时内容始终可见。 */
 .reveal-ready [data-reveal] {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(8px);
   transition:
-    opacity 400ms ease,
-    transform 400ms ease;
+    opacity 300ms ease,
+    transform 300ms ease;
 }
 
 .reveal-ready [data-reveal].is-revealed {
@@ -309,5 +309,12 @@ samp {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .reveal-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
   }
 }

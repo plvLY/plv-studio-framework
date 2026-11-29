@@ -1,6 +1,6 @@
 ---
-import { CHANGELOG_TYPE_LABELS } from '../../lib/constants';
 import type { ChangelogEntry } from '../../lib/contracts';
+import ChangelogTypeTag from './ChangelogTypeTag.astro';
 
 interface Props {
   entries: readonly ChangelogEntry[];
@@ -20,7 +20,7 @@ const { entries } = Astro.props;
         <div class="project-changelog__body">
           <div class="project-changelog__head">
             <h3 class="project-changelog__title">{entry.title}</h3>
-            <span class="project-changelog__type">{CHANGELOG_TYPE_LABELS[entry.type]}</span>
+            <ChangelogTypeTag type={entry.type} />
             {entry.version && <span class="project-changelog__version">{entry.version}</span>}
           </div>
           <p class="project-changelog__note">{entry.note}</p>
@@ -61,7 +61,7 @@ const { entries } = Astro.props;
   .project-changelog__head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-2);
   }
 
@@ -69,12 +69,6 @@ const { entries } = Astro.props;
     margin: 0;
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-semibold);
-  }
-
-  .project-changelog__type {
-    color: var(--color-brand);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
   }
 
   .project-changelog__version {

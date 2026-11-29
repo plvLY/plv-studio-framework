@@ -1,5 +1,6 @@
 ---
 import type { EngineeringItem } from '../../lib/contracts';
+import IndexBadge from '../ui/IndexBadge.astro';
 
 interface Props {
   standards: readonly EngineeringItem[];
@@ -13,7 +14,7 @@ const { standards } = Astro.props;
     standards.map((standard, index) => (
       <li class="standard-item">
         <a class="standard-item__link" href={`/engineering/${standard.category}/${standard.id}/`}>
-          <span class="standard-item__index">{String(index + 1).padStart(2, '0')}</span>
+          <IndexBadge value={index + 1} />
 
           <span class="standard-item__body">
             <span class="standard-item__title">{standard.title}</span>
@@ -58,11 +59,9 @@ const { standards } = Astro.props;
     background: var(--color-surface);
   }
 
-  .standard-item__index {
-    color: var(--color-brand);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
+  .standard-item__link > :global(.index-badge) {
+    align-self: start;
+    margin-top: 2px;
   }
 
   .standard-item__body {

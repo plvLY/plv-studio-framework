@@ -51,14 +51,11 @@ const { practices } = Astro.props;
     border-radius: var(--radius-md);
     background: var(--color-surface-raised);
     text-decoration: none;
-    transition:
-      border-color var(--transition-fast),
-      background-color var(--transition-fast);
+    transition: background-color var(--transition-fast);
   }
 
   .practice-item__link:hover,
   .practice-item__link:focus-visible {
-    border-color: var(--color-border-strong);
     background: var(--color-surface);
   }
 

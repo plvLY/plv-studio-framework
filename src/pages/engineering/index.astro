@@ -2,13 +2,13 @@
 import PageLayout from '../../layouts/PageLayout.astro';
 import { loadSiteData } from '../../lib/data-source';
 import { engineeringItemsOf, selectFeatured } from '../../lib/engineering';
-import EngineeringHero from '../../components/engineering/EngineeringHero.astro';
 import EngineeringCategoryGrid from '../../components/engineering/EngineeringCategoryGrid.astro';
 import WorkflowSection from '../../components/engineering/WorkflowSection.astro';
 import ModelCollection from '../../components/engineering/ModelCollection.astro';
 import PracticeCollection from '../../components/engineering/PracticeCollection.astro';
 import StandardCollection from '../../components/engineering/StandardCollection.astro';
 import EngineeringUpdates from '../../components/engineering/EngineeringUpdates.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
 import SectionHeading from '../../components/ui/SectionHeading.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
 
@@ -28,19 +28,63 @@ const categoryNames = Object.fromEntries(
   categories.map((category) => [category.id, category.name]),
 ) as Record<string, string>;
 
+/* 页面导览锚点，顺序与下方区块一致 */
+const anchors = [
+  { id: 'system', label: '工程体系' },
+  { id: 'process', label: '工程流程' },
+  { id: 'models', label: '工程模型' },
+  { id: 'practices', label: '工程实践' },
+];
+
+const latestUpdate = [items.map((item) => item.updatedAt), updates.map((u) => u.date)]
+  .flat()
+  .sort()
+  .at(-1);
+
 const title = `工程 — ${data.profile.brand.studioName}`;
 const description = '工作流程、开发流程、工程模型、实践方法与技术架构规范，记录 PLV Studio 如何做，以及为什么这样做。';
 ---
 
 <PageLayout title={title} description={description}>
-  <EngineeringHero categoryCount={categories.length} itemCount={items.length} />
+  <div class="container engineering-intro">
+    <PageHeader
+      title="工程体系与规范"
+      description="将项目研发中的经验沉淀为通用方法，帮助团队保持一致的交付质量。"
+    >
+      <nav class="engineering-nav" slot="aside" aria-label="页面导览">
+        {
+          anchors.map((anchor, index) => (
+            <a class="engineering-nav__item" href={`#${anchor.id}`}>
+              <span class="engineering-nav__index">{String(index + 1).padStart(2, '0')}</span>
+              {anchor.label}
+            </a>
+          ))
+        }
+      </nav>
+
+      <p class="engineering-facts" slot="footer">
+        <span class="engineering-facts__item">
+          <span class="engineering-facts__value">{categories.length}</span> 个核心分类
+        </span>
+        <span class="engineering-facts__item">
+          <span class="engineering-facts__value">{items.length}</span> 篇公开内容
+        </span>
+        {
+          latestUpdate && (
+            <span class="engineering-facts__item">
+              最近更新：<time datetime={latestUpdate}>{latestUpdate}</time>
+            </span>
+          )
+        }
+      </p>
+    </PageHeader>
+  </div>
 
   {
     engineering ? (
       <>
         <section class="container engineering-section" id="system">
           <SectionHeading
-            index="01"
             title="工程体系"
             description="五个长期稳定的分类，分别回答工作如何推进、项目如何交付、状态如何抽象、问题如何解决、系统如何构建。"
           />
@@ -49,7 +93,6 @@ const description = '工作流程、开发流程、工程模型、实践方法�
 
         <section class="container engineering-section" id="process">
           <SectionHeading
-            index="02"
             title="工程流程"
             description="工作流程与开发流程分别作用于日常工作与单个项目，流程是检查清单，不是形式要求。"
             linkHref="/engineering/workflows/"
@@ -66,7 +109,6 @@ const description = '工作流程、开发流程、工程模型、实践方法�
 
         <section class="container engineering-section" id="models">
           <SectionHeading
-            index="03"
             title="工程模型"
             description="把工程实践中的状态、阶段和规则抽象为可复用模型，用于统一判断与沟通。"
             linkHref="/engineering/models/"
@@ -83,7 +125,6 @@ const description = '工作流程、开发流程、工程模型、实践方法�
 
         <section class="container engineering-section" id="practices">
           <SectionHeading
-            index="04"
             title="工程实践"
             description="方法来自真实项目，规范来自反复验证。这里展示当前精选的实践与规范。"
           />
@@ -119,7 +160,6 @@ const description = '工作流程、开发流程、工程模型、实践方法�
 
         <section class="container engineering-section" id="updates">
           <SectionHeading
-            index="05"
             title="工程动态"
             description="记录通用方法、模型和规范的变化，与具体项目的开发日志分开维护。"
             linkHref="/engineering/updates/"
@@ -148,6 +188,74 @@ const description = '工作流程、开发流程、工程模型、实践方法�
 </PageLayout>
 
 <style>
+  .engineering-intro {
+    padding-block: var(--space-10) 0;
+  }
+
+  /* 锚点导航：克制的胶囊按钮，编号等宽、标签常规 */
+  .engineering-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .engineering-nav__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    text-decoration: none;
+    transition:
+      border-color var(--transition-fast),
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .engineering-nav__item:hover {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  .engineering-nav__index {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 统计条：数字等宽加重，标签弱化 */
+  .engineering-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-8);
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  .engineering-facts__item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .engineering-facts__value {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .engineering-facts time {
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
   .engineering-section {
     margin-top: var(--section-spacing);
     scroll-margin-top: var(--anchor-offset);
@@ -164,7 +272,7 @@ const description = '工作流程、开发流程、工程模型、实践方法�
     gap: var(--space-4);
     margin-bottom: var(--space-4);
     padding-bottom: var(--space-2);
-    border-bottom: var(--border-width) solid var(--color-border-strong);
+    border-bottom: var(--border-width) solid var(--color-border);
   }
 
   .engineering-subsection__title {
@@ -187,6 +295,15 @@ const description = '工作流程、开发流程、工程模型、实践方法�
   }
 
   @media (max-width: 47.999rem) {
+    .engineering-intro {
+      padding-block: var(--space-8) 0;
+    }
+
+    .engineering-nav__item {
+      padding: 4px 8px;
+      font-size: var(--font-size-xs);
+    }
+
     .engineering-subsection + .engineering-subsection {
       margin-top: var(--space-10);
     }

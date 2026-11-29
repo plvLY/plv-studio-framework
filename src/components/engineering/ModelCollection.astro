@@ -54,12 +54,12 @@ const { models } = Astro.props;
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-raised);
-    transition: border-color var(--transition-fast);
+    transition: background-color var(--transition-fast);
   }
 
   .model-card:hover,
   .model-card:focus-within {
-    border-color: var(--color-border-strong);
+    background: var(--color-surface);
   }
 
   .model-card__index {

@@ -88,7 +88,7 @@ const description = project.summary;
     <div class="project-body">
       <article class="project-main">
         <section class="project-section" id="overview">
-          <SectionHeading index="02" title="项目概览" />
+          <SectionHeading title="项目概览" />
 
           <div class="project-overview">
             <h3>项目背景</h3>
@@ -122,19 +122,16 @@ const description = project.summary;
         </section>
 
         <section class="project-section" id="features">
-          <SectionHeading index="03" title="核心功能" />
+          <SectionHeading title="核心功能" />
           <ProjectFeatures features={project.features} />
         </section>
 
         <section class="project-section" id="development">
-          <SectionHeading index="04" title="开发进度" />
+          <SectionHeading title="开发进度" />
 
           <div class="project-development">
             <div class="project-development__progress">
-              <ProjectProgress
-                progress={progress}
-                note={`当前阶段：${journey.currentStage?.name ?? '已完成全部阶段'}`}
-              />
+              <ProjectProgress progress={progress} />
             </div>
 
             <ol class="project-development__stages">
@@ -167,7 +164,7 @@ const description = project.summary;
         </section>
 
         <section class="project-section" id="architecture">
-          <SectionHeading index="05" title="技术架构" />
+          <SectionHeading title="技术架构" />
           <ProjectArchitecture
             architecture={project.architecture}
             slug={slug}
@@ -176,14 +173,14 @@ const description = project.summary;
         </section>
 
         <section class="project-section" id="delivery">
-          <SectionHeading index="06" title="交付形态" />
+          <SectionHeading title="交付形态" />
           <ProjectDelivery delivery={project.delivery} />
         </section>
 
         {
           engineeringItems.length > 0 && (
             <section class="project-section" id="engineering">
-              <SectionHeading index="07" title="关联工程" />
+              <SectionHeading title="关联工程" />
               <p class="project-section__note">
                 以下内容来自工程模块，本页只做链接，不复制正文。
               </p>
@@ -195,7 +192,7 @@ const description = project.summary;
         {
           changelog && changelog.entries.length > 0 && (
             <section class="project-section" id="changelog">
-              <SectionHeading index="08" title="项目动态" />
+              <SectionHeading title="项目动态" />
               <ProjectChangelog entries={changelog.entries} />
             </section>
           )

@@ -1,0 +1,79 @@
+<div class="active-empty">
+  <svg
+    class="active-empty__icon"
+    viewBox="0 0 72 72"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <rect x="13" y="22" width="46" height="28" rx="3" stroke="currentColor" stroke-width="1.5" />
+    <path d="M7 54H65L61 59H11L7 54Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M31 32L26 37L31 42" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M41 32L46 37L41 42" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M48 9H57L48 18H57" stroke="var(--color-brand)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+
+  <div class="active-empty__text">
+    <p class="active-empty__title">程序员放假中。</p>
+    <p class="active-empty__desc">
+      当前没有正在开发的项目。已交付与持续迭代的项目可在下方「全部项目」中浏览。
+    </p>
+  </div>
+</div>
+
+<style>
+  .active-empty {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-8);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .active-empty__icon {
+    flex: 0 0 auto;
+    width: 72px;
+    height: 72px;
+    color: var(--color-text-secondary);
+  }
+
+  .active-empty__text {
+    min-width: 0;
+  }
+
+  .active-empty__title {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-primary);
+    font-size: 20px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.4;
+  }
+
+  .active-empty__desc {
+    max-width: 46em;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 47.999rem) {
+    .active-empty {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-4);
+      padding: var(--space-6);
+    }
+
+    .active-empty__icon {
+      width: 56px;
+      height: 56px;
+    }
+
+    .active-empty__title {
+      font-size: 18px;
+    }
+  }
+</style>

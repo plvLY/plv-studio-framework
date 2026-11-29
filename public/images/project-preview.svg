@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="项目通用图示">
+  <defs>
+    <linearGradient id="pp-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f8f7f5"/>
+    </linearGradient>
+    <linearGradient id="pp-screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#242424"/>
+      <stop offset="1" stop-color="#141414"/>
+    </linearGradient>
+    <filter id="pp-shadow" x="-30%" y="-30%" width="160%" height="190%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#171717" flood-opacity="0.09"/>
+    </filter>
+  </defs>
+
+  <!-- 连接虚线：基座 → 面板 -->
+  <g fill="none" stroke="#c8553d" stroke-width="1.6" stroke-dasharray="4 6" opacity="0.8">
+    <path d="M220 288c0-24-14-42-40-56"/>
+    <path d="M338 292v-40"/>
+    <path d="M456 288c0-24 14-42 40-56"/>
+  </g>
+
+  <!-- 中央终端窗口 -->
+  <g filter="url(#pp-shadow)" transform="rotate(-2 310 142)">
+    <rect x="196" y="56" width="228" height="176" rx="11" fill="url(#pp-screen)"/>
+    <g fill="#4a4a4a">
+      <circle cx="216" cy="76" r="3.6"/>
+      <circle cx="229" cy="76" r="3.6"/>
+      <circle cx="242" cy="76" r="3.6"/>
+    </g>
+    <g fill="#8a8a8a">
+      <rect x="216" y="96" width="66" height="6" rx="3"/>
+      <rect x="290" y="96" width="52" height="6" rx="3" opacity="0.55"/>
+    </g>
+    <g fill="#3d3d3d">
+      <rect x="216" y="116" width="96" height="6" rx="3"/>
+      <rect x="320" y="116" width="60" height="6" rx="3"/>
+      <rect x="216" y="136" width="54" height="6" rx="3"/>
+      <rect x="278" y="136" width="102" height="6" rx="3"/>
+      <rect x="216" y="176" width="84" height="6" rx="3"/>
+      <rect x="308" y="176" width="46" height="6" rx="3"/>
+      <rect x="216" y="196" width="120" height="6" rx="3"/>
+    </g>
+    <g fill="#c8553d">
+      <rect x="216" y="156" width="74" height="6" rx="3" opacity="0.9"/>
+      <rect x="298" y="156" width="108" height="6" rx="3" opacity="0.5"/>
+      <rect x="362" y="176" width="24" height="6" rx="3" opacity="0.7"/>
+    </g>
+  </g>
+
+  <!-- 左侧列表面板 -->
+  <g filter="url(#pp-shadow)" transform="rotate(-4 124 150)">
+    <rect x="36" y="102" width="176" height="104" rx="10" fill="url(#pp-panel)" stroke="#e8e6e3"/>
+    <g fill="#dedbd7">
+      <rect x="56" y="122" width="62" height="7" rx="3.5"/>
+      <rect x="56" y="144" width="104" height="7" rx="3.5"/>
+      <rect x="56" y="166" width="78" height="7" rx="3.5"/>
+    </g>
+    <rect x="56" y="186" width="48" height="7" rx="3.5" fill="#c8553d" opacity="0.85"/>
+    <g fill="#cbc8c4">
+      <rect x="172" y="122" width="8" height="7" rx="3.5"/>
+      <rect x="172" y="144" width="8" height="7" rx="3.5"/>
+      <rect x="172" y="166" width="8" height="7" rx="3.5"/>
+    </g>
+  </g>
+
+  <!-- 右侧模块面板 -->
+  <g filter="url(#pp-shadow)" transform="rotate(3 488 168)">
+    <rect x="410" y="98" width="156" height="128" rx="10" fill="url(#pp-panel)" stroke="#e8e6e3"/>
+    <g stroke="#dcae9f" stroke-width="1.4" fill="none">
+      <path d="M440 150h30M470 150l22-22M470 150l22 22M492 128l24-7M492 172l24 7"/>
+    </g>
+    <circle cx="440" cy="150" r="7.5" fill="#c8553d"/>
+    <circle cx="470" cy="150" r="5.5" fill="#262626"/>
+    <circle cx="492" cy="128" r="5.5" fill="#707070"/>
+    <circle cx="492" cy="172" r="5.5" fill="#262626"/>
+    <circle cx="516" cy="121" r="4" fill="#c8553d" opacity="0.65"/>
+    <circle cx="516" cy="179" r="4" fill="#707070"/>
+    <g fill="#dedbd7">
+      <rect x="430" y="196" width="50" height="6" rx="3"/>
+      <rect x="492" y="196" width="32" height="6" rx="3"/>
+    </g>
+  </g>
+
+  <!-- 基座 1 + 立方体 -->
+  <g filter="url(#pp-shadow)">
+    <path d="M168 306l52-26 52 26-52 26z" fill="#ffffff"/>
+    <path d="M168 306v14l52 26v-14z" fill="#eeedeb"/>
+    <path d="M272 306v14l-52 26v-14z" fill="#e2e0dd"/>
+    <path d="M194 272l26-13 26 13-26 13z" fill="#3f3f3f"/>
+    <path d="M194 272v34l26 13v-34z" fill="#242424"/>
+    <path d="M246 272v34l-26 13v-34z" fill="#171717"/>
+  </g>
+
+  <!-- 基座 2 + 圆球 -->
+  <g filter="url(#pp-shadow)">
+    <path d="M286 314l52-26 52 26-52 26z" fill="#ffffff"/>
+    <path d="M286 314v14l52 26v-14z" fill="#eeedeb"/>
+    <path d="M390 314v14l-52 26v-14z" fill="#e2e0dd"/>
+    <circle cx="338" cy="294" r="20" fill="#c8553d"/>
+    <path d="M338 314a20 20 0 0 1-17-9.5 20 20 0 0 0 34 0 20 20 0 0 1-17 9.5z" fill="#b34a34" opacity="0.45"/>
+  </g>
+
+  <!-- 基座 3 + 棱锥 -->
+  <g filter="url(#pp-shadow)">
+    <path d="M404 306l52-26 52 26-52 26z" fill="#ffffff"/>
+    <path d="M404 306v14l52 26v-14z" fill="#eeedeb"/>
+    <path d="M508 306v14l-52 26v-14z" fill="#e2e0dd"/>
+    <path d="M430 306l26 13v-60z" fill="#6f6f6f"/>
+    <path d="M456 319l26-13-26-47z" fill="#3f3f3f"/>
+  </g>
+</svg>

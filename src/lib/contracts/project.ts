@@ -239,6 +239,8 @@ export const projectSchema = z
     updatedAt: dateSchema,
     cover: imagePathSchema,
     coverAlt: nonEmptyString,
+    /** 卡片预览：auto 用 cover；generic 用通用图示，不展示项目封面。 */
+    preview: z.enum(['auto', 'generic']).default('auto'),
     overview: overviewSchema,
     features: z.array(featureSchema).min(1, '至少 1 个核心功能'),
     architecture: architectureSchema,

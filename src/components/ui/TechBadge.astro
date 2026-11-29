@@ -9,9 +9,10 @@ const { label } = Astro.props;
 <span class="tech-badge">{label}</span>
 
 <style>
+  /* 运行时会给英文包上 .u-mono；用 inline-block 而非 inline-flex，
+     否则 flex 项开头的空格会被吞掉（如「Node 构建期数据」变成「Node构建期数据」） */
   .tech-badge {
-    display: inline-flex;
-    align-items: center;
+    display: inline-block;
     padding: 2px 8px;
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-sm);

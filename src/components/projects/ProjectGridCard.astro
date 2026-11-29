@@ -1,0 +1,230 @@
+---
+import { Image } from 'astro:assets';
+import { PROJECT_TYPE_LABELS } from '../../lib/constants';
+import type { Project } from '../../lib/contracts';
+import { filterGroupsOf } from '../../lib/derive';
+import TechBadge from '../ui/TechBadge.astro';
+import ProjectStatusBadge from './ProjectStatusBadge.astro';
+
+interface Props {
+  project: Project;
+  href: string;
+  /** 项目运行截图（cover 解析后的完整地址）；缺失时回退到通用图示。 */
+  previewUrl: string | null;
+  /** 最近更新日期，与列表排序共用同一口径。 */
+  updatedAt: string;
+}
+
+const { project, href, previewUrl, updatedAt } = Astro.props;
+
+const tags = project.techStack.slice(0, 2);
+const extraTags = project.techStack.length - tags.length;
+---
+
+<article
+  class="grid-card"
+  data-project-item
+  data-status={project.status}
+  data-groups={filterGroupsOf(project.status).join(' ')}
+  data-type={project.type}
+  data-updated={updatedAt}
+  data-title={project.title}
+>
+  <div class="grid-card__kicker">
+    <span class="grid-card__type">{PROJECT_TYPE_LABELS[project.type]}</span>
+    <ProjectStatusBadge status={project.status} />
+  </div>
+
+  <div class="grid-card__media">
+    {
+      previewUrl ? (
+        <Image
+          class="grid-card__image"
+          src={previewUrl}
+          alt={project.coverAlt}
+          inferSize
+          widths={[240, 400, 640]}
+          sizes="(max-width: 47.999rem) 46vw, 240px"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <img
+          class="grid-card__image"
+          src="/images/project-preview.svg"
+          alt="该项目暂无运行截图"
+          width="600"
+          height="400"
+          loading="lazy"
+          decoding="async"
+        />
+      )
+    }
+  </div>
+
+  <h3 class="grid-card__title">
+    <a class="grid-card__link" href={href}>{project.title}</a>
+  </h3>
+
+  <p class="grid-card__summary">{project.summary}</p>
+
+  <ul class="grid-card__tags" aria-label="技术栈">
+    {tags.map((tag) => <li><TechBadge label={tag} /></li>)}
+    {extraTags > 0 && <li class="grid-card__more-tag">+{extraTags}</li>}
+  </ul>
+
+  <p class="grid-card__foot">
+    <span class="grid-card__date">
+      更新于 <time datetime={updatedAt}>{updatedAt.replaceAll('-', '.')}</time>
+    </span>
+    <span class="grid-card__cta" aria-hidden="true">查看详情 ↗</span>
+  </p>
+</article>
+
+<style>
+  .grid-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    transition:
+      border-color var(--transition-base),
+      transform var(--transition-base);
+  }
+
+  .grid-card:hover {
+    border-color: var(--color-text-primary);
+  }
+
+  .grid-card:focus-within {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* 筛选脚本用 hidden 控制显隐，需盖掉 grid 的 display 值 */
+  .grid-card[hidden] {
+    display: none;
+  }
+
+  .grid-card__kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .grid-card__type {
+    overflow: hidden;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .grid-card__media {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  :global(.grid-card__image) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--transition-base);
+  }
+
+  .grid-card:hover :global(.grid-card__image) {
+    transform: scale(1.03);
+  }
+
+  .grid-card__title {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+
+  .grid-card__link {
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  /* 整卡可点：卡片内只有标题这一个链接 */
+  .grid-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  .grid-card:hover .grid-card__link {
+    color: var(--color-brand);
+  }
+
+  .grid-card__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .grid-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .grid-card__more-tag {
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    line-height: 1.75;
+  }
+
+  .grid-card__foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: auto 0 0;
+    padding-top: var(--space-3);
+    border-top: var(--border-width) solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+  }
+
+  .grid-card__date {
+    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .grid-card__cta {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+  }
+
+  .grid-card:hover .grid-card__cta {
+    color: var(--color-brand);
+  }
+</style>

@@ -1,0 +1,94 @@
+---
+import { CHANGELOG_TYPE_LABELS } from '../../lib/constants';
+import type { ChangelogType } from '../../lib/contracts';
+
+interface Props {
+  type: ChangelogType;
+}
+
+const { type } = Astro.props;
+---
+
+<span class="type-tag" data-type={type}>{CHANGELOG_TYPE_LABELS[type]}</span>
+
+<style>
+  /*
+   * 更新类型标签：每种类型一个浅色底 + 同色圆点。
+   * 底色由 --tag-fg 与透明度混合得出，浅色/暗色主题都不需要额外定义底色。
+   */
+  .type-tag {
+    --tag-fg: var(--color-text-secondary);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--tag-fg) 12%, transparent);
+    color: var(--tag-fg);
+    font-size: 11px;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .type-tag::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* 项目启动：蓝灰 */
+  .type-tag[data-type='project-start'] {
+    --tag-fg: #4b5563;
+  }
+
+  /* 阶段完成：琥珀 */
+  .type-tag[data-type='stage-completed'] {
+    --tag-fg: var(--color-warning);
+  }
+
+  /* 核心功能发布：品牌红 */
+  .type-tag[data-type='feature-release'] {
+    --tag-fg: var(--color-brand);
+  }
+
+  /* 版本更新：玫红 */
+  .type-tag[data-type='version-update'] {
+    --tag-fg: #a03e5c;
+  }
+
+  /* 技术架构调整：蓝 */
+  .type-tag[data-type='architecture-change'] {
+    --tag-fg: #38598b;
+  }
+
+  /* 项目交付：绿 */
+  .type-tag[data-type='delivery'] {
+    --tag-fg: var(--color-success);
+  }
+
+  /* 重要问题解决：青 */
+  .type-tag[data-type='issue-resolved'] {
+    --tag-fg: #0f6f66;
+  }
+
+  /* 暗色主题：品牌红/琥珀/绿由语义 token 自动变亮，其余三色单独提亮 */
+  :global(html[data-theme='dark']) .type-tag[data-type='project-start'] {
+    --tag-fg: #a7b0bd;
+  }
+
+  :global(html[data-theme='dark']) .type-tag[data-type='version-update'] {
+    --tag-fg: #e9a4bd;
+  }
+
+  :global(html[data-theme='dark']) .type-tag[data-type='architecture-change'] {
+    --tag-fg: #93b4dc;
+  }
+
+  :global(html[data-theme='dark']) .type-tag[data-type='issue-resolved'] {
+    --tag-fg: #63cabb;
+  }
+</style>

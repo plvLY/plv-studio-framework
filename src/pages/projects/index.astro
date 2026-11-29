@@ -1,10 +1,10 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
-import { loadSiteData } from '../../lib/data-source';
+import { getDataUrl, loadSiteData } from '../../lib/data-source';
 import { deriveActiveProjects, deriveProjectStats, deriveProjectUpdates } from '../../lib/derive';
-import ProjectsHero from '../../components/projects/ProjectsHero.astro';
-import ProjectOverview from '../../components/projects/ProjectOverview.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
 import ActiveProjectCard from '../../components/projects/ActiveProjectCard.astro';
+import ActiveProjectsEmpty from '../../components/projects/ActiveProjectsEmpty.astro';
 import ProjectCollection from '../../components/projects/ProjectCollection.astro';
 import ProjectUpdates from '../../components/projects/ProjectUpdates.astro';
 import SectionHeading from '../../components/ui/SectionHeading.astro';
@@ -24,50 +24,65 @@ const documentsBySlug = Object.fromEntries(
   ]),
 );
 
-const stats = deriveProjectStats(projects);
 const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
 const updates = deriveProjectUpdates(data.changelogs, data.projects, 3);
+const stats = deriveProjectStats(projects);
+const studioName = data.profile.brand.studioName;
+
+const pad = (value: number) => String(value).padStart(2, '0');
 
 const title = '项目 — PLV Studio';
 const description = 'PLV Studio 的全部公开项目：状态、阶段进度、核心功能与交付形态。';
 ---
 
 <PageLayout title={title} description={description}>
-  <ProjectsHero total={stats.total} />
+  <div class="container projects-intro">
+    <PageHeader
+      kicker="PORTFOLIO & ARCHIVE"
+      title="项目档案与研发进度"
+      description={`收录 ${studioName} 正在进行与已经交付的项目实践。持续记录研发过程，保持透明与迭代。`}
+    >
+      <dl class="projects-stats" slot="footer">
+        <div class="projects-stats__item">
+          <dt class="projects-stats__label">总项目</dt>
+          <dd class="projects-stats__value">{pad(stats.total)}</dd>
+        </div>
+        <div class="projects-stats__item">
+          <dt class="projects-stats__label">正在开发</dt>
+          <dd class="projects-stats__value">{pad(stats.developing)}</dd>
+        </div>
+        <div class="projects-stats__item">
+          <dt class="projects-stats__label">已交付</dt>
+          <dd class="projects-stats__value">{pad(stats.delivered)}</dd>
+        </div>
+      </dl>
+    </PageHeader>
+  </div>
 
-  <section class="container projects-section" id="overview" data-reveal>
+  <section class="container projects-section projects-section--first" id="active" data-reveal>
     <SectionHeading
-      index="02"
-      title="项目概览"
-      description="每个项目只计入一个当前主状态，数量直接来自项目数据。"
+      title="正在开发"
+      description="完整展示开发中的项目：封面、技术栈、阶段进度与最近一次更新。"
     />
-    <ProjectOverview stats={stats} />
-  </section>
-
-  {
-    activeList.length > 0 && (
-      <section class="container projects-section" id="active" data-reveal>
-        <SectionHeading
-          index="03"
-          title="正在开发"
-          description="完整展示开发中的项目：当前阶段、阶段进度与最近一次更新。"
-        />
+    {
+      activeList.length > 0 ? (
         <div class="projects-active">
-          {activeList.slice(0, 2).map((item, index) => (
+          {activeList.slice(0, 2).map((item) => (
             <ActiveProjectCard
               item={item}
               href={`/projects/${item.project.slug}/`}
-              index={String(index + 1).padStart(2, '0')}
+              coverUrl={getDataUrl(item.project.cover)}
             />
           ))}
         </div>
-      </section>
-    )
-  }
+      ) : (
+        <ActiveProjectsEmpty />
+      )
+    }
+  </section>
 
   <section class="container projects-section" id="collection" data-reveal>
     <SectionHeading
-      index="04"
       title="全部项目"
       description="按状态与类型筛选，按更新时间排序，切换条件不刷新页面。"
     />
@@ -89,7 +104,6 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
     updates.length > 0 && (
       <section class="container projects-section" id="updates" data-reveal>
         <SectionHeading
-          index="05"
           title="项目动态"
           description="最近发生的变化，按真实日期倒序排列。"
         />
@@ -100,12 +114,64 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
 </PageLayout>
 
 <style>
+  .projects-intro {
+    padding-block: var(--space-10) 0;
+  }
+
+  /* 统计条：数字在前、标签在后，与页头描述同一基线 */
+  .projects-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-12);
+    margin: 0;
+  }
+
+  .projects-stats__item {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .projects-stats__value {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-2xl);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .projects-stats__label {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+  }
+
   .projects-section {
     margin-top: var(--section-spacing);
+  }
+
+  .projects-section--first {
+    margin-top: var(--space-12);
+  }
+
+  .projects-section--first :global(.section-heading) {
+    border-top: 0;
   }
 
   .projects-active {
     display: grid;
     gap: var(--space-6);
+  }
+
+  @media (max-width: 47.999rem) {
+    .projects-intro {
+      padding-block: var(--space-8) 0;
+    }
+
+    .projects-stats {
+      gap: var(--space-3) var(--space-8);
+    }
   }
 </style>

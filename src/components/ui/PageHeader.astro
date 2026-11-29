@@ -2,28 +2,67 @@
 interface Props {
   title: string;
   description?: string;
+  /** 标题上方的小标：等宽字体、加大字距，用于说明内容归属。 */
+  kicker?: string;
   meta?: string;
 }
 
-const { title, description, meta } = Astro.props;
+const { title, description, kicker, meta } = Astro.props;
+const hasFooter = Astro.slots.has('footer');
+const hasAside = Astro.slots.has('aside');
 ---
 
 <header class="page-header">
   <div class="page-header__text">
+    {kicker && <p class="page-header__kicker">{kicker}</p>}
     <h1 class="page-header__title">{title}</h1>
     {description && <p class="page-header__description">{description}</p>}
   </div>
-  {meta && <p class="page-header__meta">{meta}</p>}
+  {
+    hasAside ? (
+      <div class="page-header__aside">
+        <slot name="aside" />
+      </div>
+    ) : (
+      meta && <p class="page-header__meta">{meta}</p>
+    )
+  }
+  {hasFooter && (
+    <div class="page-header__extra">
+      <slot name="footer" />
+    </div>
+  )}
 </header>
 
 <style>
   .page-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4) var(--space-8);
     padding-bottom: var(--space-6);
-    border-bottom: var(--border-width) solid var(--color-border-strong);
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .page-header__kicker {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.14em;
+  }
+
+  /* 页头右侧的附加内容（如锚点导航），与标题顶对齐 */
+  .page-header__aside {
+    flex-shrink: 0;
+    align-self: flex-start;
+  }
+
+  /* 页头下方的附加内容（如统计条），独占一行 */
+  .page-header__extra {
+    flex: 1 0 100%;
+    margin-top: var(--space-8);
   }
 
   .page-header__title {
@@ -65,6 +104,10 @@ const { title, description, meta } = Astro.props;
 
     .page-header__description {
       font-size: var(--font-size-base);
+    }
+
+    .page-header__extra {
+      margin-top: var(--space-6);
     }
   }
 </style>

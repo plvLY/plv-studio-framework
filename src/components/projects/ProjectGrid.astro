@@ -1,0 +1,51 @@
+---
+import type { Project } from '../../lib/contracts';
+import { getDataUrl } from '../../lib/data-source';
+import ProjectGridCard from './ProjectGridCard.astro';
+
+interface Props {
+  projects: readonly Project[];
+}
+
+const { projects } = Astro.props;
+---
+
+<div class="project-grid" data-project-list>
+  {
+    projects.map((project) => (
+      <ProjectGridCard
+        project={project}
+        href={`/projects/${project.slug}/`}
+        previewUrl={project.preview === 'generic' ? null : getDataUrl(project.cover)}
+        updatedAt={project.updatedAt}
+      />
+    ))
+  }
+</div>
+
+<p class="project-grid__empty" data-project-empty hidden>
+  没有符合条件的项目，试试切换筛选条件。
+</p>
+
+<style>
+  /* 1280 容器内每行最多 5 个，窄屏按 210px 最小宽度自动折行 */
+  .project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+
+  .project-grid__empty {
+    margin: 0;
+    padding: var(--space-10) 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  @media (max-width: 29.999rem) {
+    .project-grid {
+      gap: var(--space-4) var(--space-3);
+    }
+  }
+</style>

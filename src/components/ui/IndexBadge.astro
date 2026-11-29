@@ -1,0 +1,40 @@
+---
+interface Props {
+  /** 序号：数字自动补零，字符串原样输出。 */
+  value: number | string;
+  /** solid：品牌底白字（强调）；soft：浅品牌底品牌字（列表内的轻标记）。 */
+  tone?: 'solid' | 'soft';
+}
+
+const { value, tone = 'solid' } = Astro.props;
+const label = typeof value === 'number' ? String(value).padStart(2, '0') : value;
+---
+
+<span class:list={['index-badge', `index-badge--${tone}`]} aria-hidden="true">{label}</span>
+
+<style>
+  /* 编号角标：品牌底 + 浅色字，用于流程步骤与规范列表的顺序标记 */
+  .index-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 3px;
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .index-badge--solid {
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+  }
+
+  .index-badge--soft {
+    background: var(--color-brand-soft);
+    color: var(--color-brand);
+  }
+</style>

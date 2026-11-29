@@ -1,7 +1,9 @@
 ---
 interface Props {
-  /** 区块编号，例如 01；不传则不显示。 */
+  /** 区块编号，例如 01；仅首页传入 showIndex 时显示。 */
   index?: string | number;
+  /** 是否显示编号，默认不显示。 */
+  showIndex?: boolean;
   kicker?: string;
   title: string;
   description?: string;
@@ -11,6 +13,7 @@ interface Props {
 
 const {
   index,
+  showIndex = false,
   kicker,
   title,
   description,
@@ -22,8 +25,8 @@ const isExternalLink = Boolean(linkHref && /^(?:https?:)?\/\/|^mailto:|^tel:/i.t
 const linkArrow = isExternalLink ? '↗' : '→';
 ---
 
-<header class="section-heading" data-has-index={index !== undefined ? '' : undefined}>
-  {index !== undefined && <p class="section-heading__index">{index}</p>}
+<header class="section-heading" data-has-index={showIndex && index !== undefined ? '' : undefined}>
+  {showIndex && index !== undefined && <p class="section-heading__index">{index}</p>}
 
   <div class="section-heading__text">
     {kicker && <p class="section-heading__kicker">{kicker}</p>}
@@ -49,7 +52,8 @@ const linkArrow = isExternalLink ? '↗' : '→';
     gap: var(--space-2) var(--space-6);
     margin-bottom: var(--space-8);
     padding-top: var(--space-4);
-    border-top: var(--border-width) solid var(--color-border-strong);
+    /* 全站区块分隔统一用发丝线，避免与卡片、正文的细分隔线争夺重量 */
+    border-top: var(--border-width) solid var(--color-border);
   }
 
   /* 编号独占一行，标题区与右侧链接在同一行 */

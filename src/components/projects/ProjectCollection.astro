@@ -1,7 +1,7 @@
 ---
 import type { Project, ProjectType } from '../../lib/contracts';
 import ProjectFilters from './ProjectFilters.astro';
-import ProjectTable from './ProjectTable.astro';
+import ProjectGrid from './ProjectGrid.astro';
 
 interface Props {
   projects: readonly Project[];
@@ -15,7 +15,7 @@ const types = Array.from(new Set(projects.map((project) => project.type))) as Pr
 
 <div class="project-collection" data-project-collection>
   <ProjectFilters types={types} />
-  <ProjectTable projects={projects} />
+  <ProjectGrid projects={projects} />
 </div>
 
 <script>

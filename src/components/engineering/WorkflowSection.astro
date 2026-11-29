@@ -1,5 +1,6 @@
 ---
 import type { EngineeringItem } from '../../lib/contracts';
+import IndexBadge from '../ui/IndexBadge.astro';
 
 interface Props {
   processes: readonly EngineeringItem[];
@@ -24,7 +25,7 @@ const { processes, compact = false } = Astro.props;
         <ol class="workflow__steps">
           {process.steps.map((step, index) => (
             <li class="workflow__step">
-              <span class="workflow__step-index">{String(index + 1).padStart(2, '0')}</span>
+              <IndexBadge value={index + 1} />
               <span class="workflow__step-body">
                 <span class="workflow__step-title">{step.title}</span>
                 {!compact && step.summary && (
@@ -98,11 +99,9 @@ const { processes, compact = false } = Astro.props;
     align-items: baseline;
   }
 
-  .workflow__step-index {
-    color: var(--color-brand);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
+  .workflow__step > :global(.index-badge) {
+    align-self: start;
+    margin-top: 3px;
   }
 
   .workflow__step-body {

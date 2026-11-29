@@ -1,5 +1,6 @@
 ---
 import { STAGES } from '../../lib/constants';
+import IndexBadge from '../ui/IndexBadge.astro';
 
 const goals = [
   '明确品牌、目标用户与首版范围，把问题写成可验证的条目。',
@@ -29,24 +30,22 @@ const stages = STAGES.map((stage, index) => ({
 
 <ol class="about-process">
   {
-    stages.map((stage, index) => (
+    stages.map((stage) => (
       <li class="about-process__item">
-        <details open={index === 0}>
-          <summary class="about-process__summary">
-            <span class="about-process__index">{String(stage.index).padStart(2, '0')}</span>
-            <span class="about-process__name">{stage.name}</span>
-          </summary>
-          <div class="about-process__body">
-            <p>
-              <strong>目标</strong>
-              {stage.goal}
-            </p>
-            <p>
-              <strong>交付物</strong>
-              {stage.deliverable}
-            </p>
+        <IndexBadge value={stage.index} tone="soft" />
+
+        <p class="about-process__name">{stage.name}</p>
+
+        <dl class="about-process__body">
+          <div>
+            <dt>目标</dt>
+            <dd>{stage.goal}</dd>
           </div>
-        </details>
+          <div>
+            <dt>交付物</dt>
+            <dd>{stage.deliverable}</dd>
+          </div>
+        </dl>
       </li>
     ))
   }
@@ -60,7 +59,13 @@ const stages = STAGES.map((stage, index) => ({
     list-style: none;
   }
 
+  /* 编号 | 阶段名 | 目标与交付物，三列固定节奏 */
   .about-process__item {
+    display: grid;
+    grid-template-columns: 22px 190px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-6) 0;
     border-bottom: var(--border-width) solid var(--color-border);
   }
 
@@ -68,54 +73,61 @@ const stages = STAGES.map((stage, index) => ({
     border-top: var(--border-width) solid var(--color-border);
   }
 
-  .about-process__summary {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-2);
-    cursor: pointer;
-  }
-
-  .about-process__summary:hover .about-process__name {
-    color: var(--color-brand);
-  }
-
-  .about-process__index {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: var(--border-width) solid var(--color-border-strong);
-    border-radius: var(--radius-xs);
-    color: var(--color-brand);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    flex-shrink: 0;
-  }
-
   .about-process__name {
+    margin: 0;
+    color: var(--color-text-primary);
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-semibold);
+    line-height: 1.5;
   }
 
   .about-process__body {
     display: grid;
-    gap: var(--space-1);
-    padding: 0 var(--space-2) var(--space-4) calc(28px + var(--space-3) + var(--space-2));
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .about-process__body div {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .about-process__body dt {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .about-process__body dd {
+    margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
     line-height: 1.7;
   }
 
-  .about-process__body p {
-    margin: 0;
+  @media (max-width: 63.999rem) {
+    .about-process__item {
+      grid-template-columns: 22px 150px minmax(0, 1fr);
+      gap: var(--space-3) var(--space-5);
+    }
   }
 
-  .about-process__body strong {
-    margin-right: var(--space-2);
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-semibold);
+  @media (max-width: 47.999rem) {
+    .about-process__item {
+      grid-template-columns: 22px minmax(0, 1fr);
+      gap: var(--space-2) var(--space-3);
+      padding: var(--space-4) 0;
+    }
+
+    .about-process__body {
+      grid-column: 1 / -1;
+      margin-top: var(--space-1);
+    }
+
+    .about-process__body div {
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: var(--space-2);
+    }
   }
 </style>

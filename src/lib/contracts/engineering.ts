@@ -46,6 +46,8 @@ const itemSchema = z
     featured: z.boolean().default(false),
     order: z.number().int().min(1),
     updatedAt: dateSchema,
+    /** 适用范围标签，说明该内容约束或服务于什么范围。 */
+    scope: z.string().optional(),
     /** 流程类内容的步骤，用于首页时间线预览。 */
     steps: z.array(stepSchema).default([]),
     /** 模型类内容的结构要点，用于卡片内的结构示意。 */
@@ -71,6 +73,7 @@ export const engineeringIndexSchema = z
   })
   .superRefine((index, ctx) => {
     const categoryIds = new Set<string>();
+    const categoryOrders = new Set<number>();
 
     index.categories.forEach((category, position) => {
       if (categoryIds.has(category.id)) {
@@ -81,6 +84,15 @@ export const engineeringIndexSchema = z
         });
       }
       categoryIds.add(category.id);
+
+      if (categoryOrders.has(category.order)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['categories', position, 'order'],
+          message: `分类卡片 order 重复：${category.order}`,
+        });
+      }
+      categoryOrders.add(category.order);
     });
 
     ENGINEERING_CONTENT_CATEGORIES.forEach((categoryId) => {
@@ -94,6 +106,7 @@ export const engineeringIndexSchema = z
     });
 
     const ids = new Set<string>();
+    const paths = new Set<string>();
     const orderByCategory = new Map<string, Set<number>>();
 
     index.items.forEach((item, position) => {
@@ -105,6 +118,15 @@ export const engineeringIndexSchema = z
         });
       }
       ids.add(item.id);
+
+      if (paths.has(item.path)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', position, 'path'],
+          message: `内容路径重复：${item.path}`,
+        });
+      }
+      paths.add(item.path);
 
       const orders = orderByCategory.get(item.category) ?? new Set<number>();
 

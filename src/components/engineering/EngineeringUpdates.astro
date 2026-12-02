@@ -82,6 +82,7 @@ const { updates, categoryNames, showAllLink = false } = Astro.props;
     gap: var(--space-1);
   }
 
+  /* 分类标签承担页面里的品牌色点缀，尺寸保持最小 */
   .engineering-update__category {
     margin: 0;
     color: var(--color-brand);
@@ -90,20 +91,23 @@ const { updates, categoryNames, showAllLink = false } = Astro.props;
     letter-spacing: 0.04em;
   }
 
+  /* 标题与内容列表使用同一套排版，保证模块内「文档标题」观感一致 */
   .engineering-update__title {
     color: var(--color-text-primary);
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-semibold);
-    line-height: 1.5;
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
     text-decoration: none;
   }
 
   a.engineering-update__title:hover {
     color: var(--color-brand);
-    text-decoration: underline;
   }
 
   .engineering-update__summary {
+    max-width: 52em;
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
@@ -127,6 +131,10 @@ const { updates, categoryNames, showAllLink = false } = Astro.props;
     .engineering-update {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-1);
+    }
+
+    .engineering-update__title {
+      font-size: var(--font-size-base);
     }
   }
 </style>

@@ -1,5 +1,10 @@
 import { DataContractError } from './errors';
-import type { EngineeringIndex } from './engineering';
+import {
+  ENGINEERING_CONTENT_CATEGORIES,
+  type EngineeringIndex,
+  type EngineeringItem,
+  type EngineeringUpdates,
+} from './engineering';
 import type { Profile } from './profile';
 import type { Project, ProjectChangelog, ProjectsIndex } from './project';
 
@@ -9,6 +14,7 @@ export interface DataBundle {
   projects: Record<string, Project>;
   changelogs: Record<string, ProjectChangelog>;
   engineering: EngineeringIndex | null;
+  engineeringUpdates: EngineeringUpdates | null;
 }
 
 /**
@@ -19,6 +25,31 @@ export function validateBundle(bundle: DataBundle): string[] {
   const warnings: string[] = [];
   const indexSlugs = bundle.index.projects.map((project) => project.slug);
   const projectSlugs = Object.keys(bundle.projects);
+
+  // ENG-03：工程分类卡片与动态只能链接到有效页面或已发布内容。
+  if (bundle.engineering) {
+    const routes = publicEngineeringRoutes(bundle.engineering);
+
+    bundle.engineering.categories.forEach((category, position) => {
+      validateEngineeringHref(
+        category.href,
+        'engineering/index.json',
+        `categories.${position}.href`,
+        routes,
+      );
+    });
+
+    bundle.engineeringUpdates?.updates.forEach((update, position) => {
+      if (update.href) {
+        validateEngineeringHref(
+          update.href,
+          'engineering/updates/index.json',
+          `updates.${position}.href`,
+          routes,
+        );
+      }
+    });
+  }
 
   // V-04：索引与 project.json 双向一一对应
   indexSlugs.forEach((slug) => {
@@ -139,7 +170,8 @@ export function validateBundle(bundle: DataBundle): string[] {
     if (bundle.engineering) {
       project.engineeringRefs.forEach((ref, position) => {
         const exists = bundle.engineering?.items.some(
-          (item) => item.category === ref.category && item.id === ref.id,
+          (item) =>
+            item.category === ref.category && item.id === ref.id && item.status === 'published',
         );
 
         if (!exists) {
@@ -155,4 +187,67 @@ export function validateBundle(bundle: DataBundle): string[] {
   });
 
   return warnings;
+}
+
+/** 当前可公开访问的工程页面；分类卡片与正文链接共用这一口径。 */
+function publicEngineeringRoutes(index: EngineeringIndex): Set<string> {
+  const routes = new Set<string>(['/engineering/', '/engineering/updates/']);
+
+  ENGINEERING_CONTENT_CATEGORIES.forEach((category) => {
+    routes.add(`/engineering/${category}/`);
+  });
+
+  index.items.forEach((item) => {
+    if (item.status === 'published') {
+      routes.add(`/engineering/${item.category}/${item.id}/`);
+    }
+  });
+
+  return routes;
+}
+
+function validateEngineeringHref(
+  href: string,
+  file: string,
+  fieldPath: string,
+  routes: ReadonlySet<string>,
+): void {
+  if (!routes.has(href)) {
+    throw new DataContractError(
+      file,
+      fieldPath,
+      'ENG-03',
+      `工程链接 ${href} 不存在、目标未发布或缺少末尾斜杠`,
+    );
+  }
+}
+
+/** 校验已发布工程正文的标题与站内工程链接。 */
+export function validateEngineeringDocument(
+  index: EngineeringIndex,
+  item: EngineeringItem,
+  body: string,
+): void {
+  const topLevelHeadings = [...body.matchAll(/^#\s+(.+?)\s*$/gm)];
+  const file = `/engineering/${item.path}`;
+
+  if (topLevelHeadings.length !== 1 || topLevelHeadings[0]?.[1] !== item.title) {
+    throw new DataContractError(
+      file,
+      'title',
+      'ENG-04',
+      `${file} 必须包含一个与索引 title 一致的一级标题：${item.title}`,
+    );
+  }
+
+  const routes = publicEngineeringRoutes(index);
+  const linkPattern = /\[[^\]]*\]\((\/engineering(?:\/[^)\s]*)?)\)/g;
+
+  for (const match of body.matchAll(linkPattern)) {
+    const href = match[1]?.split('#')[0];
+
+    if (href) {
+      validateEngineeringHref(href, file, '(markdown)', routes);
+    }
+  }
 }

@@ -1,11 +1,17 @@
 ---
 import PageLayout from '../../../layouts/PageLayout.astro';
 import { getEngineering } from '../../../lib/data-source';
-import { engineeringItemsOf, findEngineeringCategory } from '../../../lib/engineering';
+import {
+  engineeringItemsOf,
+  findEngineeringCategory,
+  sortByOrder,
+} from '../../../lib/engineering';
 import { ENGINEERING_CONTENT_CATEGORIES } from '../../../lib/contracts';
 import type { EngineeringItem } from '../../../lib/contracts';
 import PageHeader from '../../../components/ui/PageHeader.astro';
+import EngineeringDocList from '../../../components/engineering/EngineeringDocList.astro';
 import EmptyState from '../../../components/ui/EmptyState.astro';
+import BackToTop from '../../../components/ui/BackToTop.astro';
 
 export async function getStaticPaths() {
   const engineering = await getEngineering();
@@ -25,9 +31,16 @@ if (!categoryId) {
 
 const engineering = await getEngineering();
 const category = findEngineeringCategory(engineering?.index, categoryId);
-const items = engineeringItemsOf(
-  engineering?.items ?? [],
-  categoryId as EngineeringItem['category'],
+const items = sortByOrder(
+  engineeringItemsOf(
+    engineering?.items ?? [],
+    categoryId as EngineeringItem['category'],
+  ),
+);
+
+/* 分类导航：让读者可以在四个内容分类之间横向跳转，不必退回工程首页 */
+const siblingCategories = [...(engineering?.index.categories ?? [])].sort(
+  (left, right) => left.order - right.order || left.id.localeCompare(right.id),
 );
 
 const title = `${category?.name ?? categoryId} — 工程 — PLV Studio`;
@@ -45,37 +58,31 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
     </nav>
 
     <PageHeader
+      kicker={category?.nameEn}
       title={category?.name ?? categoryId}
       description={category?.summary}
       meta={`共 ${items.length} 篇`}
     />
 
     {
-      items.length > 0 ? (
-        <ol class="category-list">
-          {items.map((item) => (
-            <li class="category-item">
-              <a
-                class="category-item__link"
-                href={`/engineering/${item.category}/${item.id}/`}
-              >
-                <span class="category-item__index">{String(item.order).padStart(2, '0')}</span>
-
-                <span class="category-item__body">
-                  <span class="category-item__title">{item.title}</span>
-                  <span class="category-item__summary">{item.summary}</span>
-                </span>
-
-                <span class="category-item__meta">
-                  <time datetime={item.updatedAt}>{item.updatedAt}</time>
-                  <span class="category-item__arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-              </a>
-            </li>
+      siblingCategories.length > 1 && (
+        <nav class="category-nav" aria-label="工程分类">
+          {siblingCategories.map((entry) => (
+            <a
+              class:list={['category-nav__item', { 'is-current': entry.id === categoryId }]}
+              href={entry.href}
+              aria-current={entry.id === categoryId ? 'page' : undefined}
+            >
+              {entry.name}
+            </a>
           ))}
-        </ol>
+        </nav>
+      )
+    }
+
+    {
+      items.length > 0 ? (
+        <EngineeringDocList items={items} />
       ) : (
         <EmptyState
           title="该分类暂无公开内容"
@@ -85,7 +92,13 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
         />
       )
     }
+
+    <p class="category-back">
+      <a href="/engineering/">← 返回工程体系</a>
+    </p>
   </div>
+
+  <BackToTop />
 </PageLayout>
 
 <style>
@@ -113,88 +126,57 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
     text-decoration: underline;
   }
 
-  .category-list {
-    margin: var(--space-8) 0 0;
-    padding: 0;
-    border-top: var(--border-width) solid var(--color-border);
-    list-style: none;
+  /* 分类导航：当前分类用品牌色实底，其余为发丝线描边 */
+  .category-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-8) 0 var(--space-4);
   }
 
-  .category-item {
-    border-bottom: var(--border-width) solid var(--color-border);
-  }
-
-  .category-item__link {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--space-4);
-    padding: var(--space-5) var(--space-2);
-    color: inherit;
-    text-decoration: none;
-    transition: background-color var(--transition-fast);
-  }
-
-  .category-item__link:hover,
-  .category-item__link:focus-visible {
-    background: var(--color-surface);
-  }
-
-  .category-item__index {
-    color: var(--color-brand);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .category-item__body {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .category-item__title {
-    color: var(--color-text-primary);
-    font-family: var(--font-family-serif);
-    font-size: var(--font-size-xl);
-    font-weight: var(--font-weight-bold);
-    line-height: 1.4;
-  }
-
-  .category-item__summary {
+  .category-nav__item {
+    padding: 5px 12px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
-    line-height: 1.7;
+    text-decoration: none;
+    transition:
+      border-color var(--transition-fast),
+      background-color var(--transition-fast),
+      color var(--transition-fast);
   }
 
-  .category-item__meta {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
+  .category-nav__item:hover {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  .category-nav__item.is-current {
+    border-color: var(--color-brand);
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .category-back {
+    margin: var(--space-10) 0 0;
     color: var(--color-text-tertiary);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    white-space: nowrap;
+    font-size: var(--font-size-sm);
   }
 
-  .category-item__link:hover .category-item__arrow,
-  .category-item__link:focus-visible .category-item__arrow {
+  .category-back a {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .category-back a:hover {
     color: var(--color-brand);
   }
 
   @media (max-width: 47.999rem) {
-    .category-item__link {
-      grid-template-columns: 32px minmax(0, 1fr);
-      gap: var(--space-2) var(--space-3);
-    }
-
-    .category-item__title {
-      font-size: var(--font-size-lg);
-    }
-
-    .category-item__meta {
-      grid-column: 2;
-      justify-content: space-between;
+    .category-nav {
+      margin-top: var(--space-6);
     }
   }
 </style>

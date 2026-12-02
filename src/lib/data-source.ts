@@ -11,6 +11,7 @@ import {
   projectsIndexSchema,
   skillsSchema,
   validateBundle,
+  validateEngineeringDocument,
   type DocumentMeta,
   type EngineeringIndex,
   type EngineeringItem,
@@ -367,7 +368,24 @@ async function loadSiteDataInternal(): Promise<SiteData> {
     projects,
     changelogs,
     engineering: engineering?.index ?? null,
+    engineeringUpdates,
   });
+
+  // 工程正文也纳入 validate:data，避免只有构建详情页时才发现缺文或坏链。
+  if (engineering) {
+    await Promise.all(
+      engineering.items.map(async (item) => {
+        const path = `/engineering/${item.path}`;
+        const raw = await fetchTextRaw(path);
+
+        if (raw === MISSING) {
+          throw new DataSourceError(path, 'path', 'ENG-02', `${path} 不存在（404）`);
+        }
+
+        validateEngineeringDocument(engineering.index, item, stripFrontmatter(raw));
+      }),
+    );
+  }
 
   const documents: Record<string, LoadedDocument[]> = {};
 

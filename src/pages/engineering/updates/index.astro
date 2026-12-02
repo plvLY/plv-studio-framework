@@ -4,6 +4,7 @@ import { loadSiteData } from '../../../lib/data-source';
 import EngineeringUpdates from '../../../components/engineering/EngineeringUpdates.astro';
 import PageHeader from '../../../components/ui/PageHeader.astro';
 import EmptyState from '../../../components/ui/EmptyState.astro';
+import BackToTop from '../../../components/ui/BackToTop.astro';
 
 const data = await loadSiteData();
 const engineering = data.engineering;
@@ -49,6 +50,8 @@ const description = 'PLV Studio 工程模型、实践方法与技术规范的更
       }
     </div>
   </div>
+
+  <BackToTop />
 </PageLayout>
 
 <style>

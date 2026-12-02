@@ -4,16 +4,11 @@ import type { EngineeringItem } from '../../lib/contracts';
 interface Props {
   intro: string;
   items: readonly EngineeringItem[];
+  /** 分类 id 到展示名称的映射，由页面从索引数据传入，避免标签硬编码后与分类名脱节。 */
+  categoryNames: Record<string, string>;
 }
 
-const { intro, items } = Astro.props;
-
-const CATEGORY_LABELS: Record<EngineeringItem['category'], string> = {
-  workflows: '工作流程',
-  models: '工程模型',
-  practices: '实践方法',
-  standards: '技术规范',
-};
+const { intro, items, categoryNames } = Astro.props;
 ---
 
 <div class="engineering-preview">
@@ -30,7 +25,7 @@ const CATEGORY_LABELS: Record<EngineeringItem['category'], string> = {
               class="engineering-preview__link"
               href={`/engineering/${item.category}/${item.id}/`}
             >
-              <span class="engineering-preview__type">{CATEGORY_LABELS[item.category]}</span>
+              <span class="engineering-preview__type">{categoryNames[item.category] ?? item.category}</span>
               <span class="engineering-preview__title">{item.title}</span>
               <span class="engineering-preview__summary">{item.summary}</span>
               <span class="engineering-preview__more">查看详情 →</span>

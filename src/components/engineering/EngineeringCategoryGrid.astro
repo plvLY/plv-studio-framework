@@ -15,15 +15,18 @@ const { categories } = Astro.props;
         class:list={['engineering-category', { 'engineering-category--wide': category.wide }]}
         href={category.href}
       >
-        <span class="engineering-category__index">{String(category.order).padStart(2, '0')}</span>
+        <span class="engineering-category__head">
+          <span class="engineering-category__index" aria-hidden="true">
+            {String(category.order).padStart(2, '0')}
+          </span>
 
-        <span class="engineering-category__text">
           <span class="engineering-category__names">
             <span class="engineering-category__name">{category.name}</span>
             <span class="engineering-category__name-en">{category.nameEn}</span>
           </span>
-          <span class="engineering-category__summary">{category.summary}</span>
         </span>
+
+        <span class="engineering-category__summary">{category.summary}</span>
 
         <span class="engineering-category__arrow" aria-hidden="true">
           →
@@ -40,13 +43,16 @@ const { categories } = Astro.props;
     gap: var(--space-4);
   }
 
+  /* 卡片内容按「标题行 / 摘要行 / 入口箭头」三段排布，避免序号与标题之间留出空槽 */
   .engineering-category {
     position: relative;
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head arrow'
+      'summary summary';
     gap: var(--space-3) var(--space-4);
-    padding: var(--space-6);
+    padding: var(--space-5) var(--space-6);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-raised);
@@ -65,16 +71,19 @@ const { categories } = Astro.props;
     grid-column: 1 / -1;
   }
 
-  .engineering-category__index {
-    color: var(--color-gray-500);
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-    line-height: 1.9;
+  .engineering-category__head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
   }
 
-  .engineering-category__text {
-    display: grid;
-    gap: var(--space-2);
+  .engineering-category__index {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
   }
 
   .engineering-category__names {
@@ -101,12 +110,15 @@ const { categories } = Astro.props;
   }
 
   .engineering-category__summary {
+    grid-area: summary;
+    max-width: 40em;
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
     line-height: 1.7;
   }
 
   .engineering-category__arrow {
+    grid-area: arrow;
     align-self: center;
     color: var(--color-text-tertiary);
     font-size: var(--font-size-lg);

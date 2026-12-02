@@ -2,11 +2,17 @@
 import type { EngineeringCategory, EngineeringItem } from '../../lib/contracts';
 import MarkdownBody from '../docs/MarkdownBody.astro';
 import DocToc from '../docs/DocToc.astro';
+import DocPager from '../docs/DocPager.astro';
 
 interface HeadingItem {
   depth: number;
   slug: string;
   text: string;
+}
+
+interface PagerLink {
+  href: string;
+  title: string;
 }
 
 interface Props {
@@ -15,9 +21,11 @@ interface Props {
   html: string;
   headings: readonly HeadingItem[];
   siblings: readonly EngineeringItem[];
+  prev?: PagerLink;
+  next?: PagerLink;
 }
 
-const { item, category, html, headings, siblings } = Astro.props;
+const { item, category, html, headings, siblings, prev, next } = Astro.props;
 
 const tocItems = headings
   .filter((heading) => heading.depth === 2 || heading.depth === 3)
@@ -44,6 +52,7 @@ const categoryHref = `/engineering/${item.category}/`;
       {category && <span class="engineering-detail__kicker-en">{category.nameEn}</span>}
     </p>
     <h1 class="engineering-detail__title">{item.title}</h1>
+    {item.scope && <p class="engineering-detail__scope">{item.scope}</p>}
     <p class="engineering-detail__summary">{item.summary}</p>
     <p class="engineering-detail__meta">
       更新于 <time datetime={item.updatedAt}>{item.updatedAt}</time>
@@ -53,6 +62,8 @@ const categoryHref = `/engineering/${item.category}/`;
   <div class="engineering-detail__body">
     <article class="engineering-detail__main">
       <MarkdownBody html={html} />
+
+      <DocPager prev={prev} next={next} />
     </article>
 
     <aside class="engineering-detail__aside" aria-label="工程内容信息">
@@ -132,9 +143,18 @@ const categoryHref = `/engineering/${item.category}/`;
   .engineering-detail__title {
     margin: 0;
     font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-regular);
+    font-weight: var(--font-weight-bold);
     line-height: var(--line-height-heading);
     letter-spacing: -0.02em;
+  }
+
+  /* 适用范围标签：与首页流程卡片的标注保持同一套语言 */
+  .engineering-detail__scope {
+    margin: var(--space-3) 0 0;
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
   }
 
   .engineering-detail__summary {

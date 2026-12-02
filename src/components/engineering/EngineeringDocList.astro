@@ -1,0 +1,151 @@
+---
+import type { EngineeringItem } from '../../lib/contracts';
+
+interface Props {
+  items: readonly EngineeringItem[];
+  /** 是否在右侧显示更新时间，默认显示。 */
+  showMeta?: boolean;
+  /** 列表上方的小标题，留空则不渲染。 */
+  label?: string;
+}
+
+const { items, showMeta = true, label } = Astro.props;
+---
+
+{
+  label && (
+    <p class="doc-list__label">{label}</p>
+  )
+}
+
+<ol class="doc-list">
+  {
+    items.map((item, index) => (
+      <li class="doc-list__item">
+        <a class="doc-list__link" href={`/engineering/${item.category}/${item.id}/`}>
+          <span class="doc-list__index" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+
+          <span class="doc-list__body">
+            <span class="doc-list__title">{item.title}</span>
+            <span class="doc-list__summary">{item.summary}</span>
+          </span>
+
+          <span class="doc-list__meta">
+            {showMeta && (
+              <time datetime={item.updatedAt}>{item.updatedAt}</time>
+            )}
+            <span class="doc-list__arrow" aria-hidden="true">
+              →
+            </span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .doc-list__label {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
+  }
+
+  /* 统一的内容列表：发丝线分隔 + 左序号 + 中标题摘要 + 右元信息 */
+  .doc-list {
+    margin: 0;
+    padding: 0;
+    border-top: var(--border-width) solid var(--color-border);
+    list-style: none;
+  }
+
+  .doc-list__item {
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .doc-list__link {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-2);
+    color: inherit;
+    text-decoration: none;
+    transition: background-color var(--transition-fast);
+  }
+
+  .doc-list__link:hover,
+  .doc-list__link:focus-visible {
+    background: var(--color-surface);
+  }
+
+  /* 序号保持安静：等宽数字 + 三级文字色，把注意力留给标题 */
+  .doc-list__index {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .doc-list__body {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .doc-list__title {
+    color: var(--color-text-primary);
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+  }
+
+  .doc-list__summary {
+    max-width: 52em;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .doc-list__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .doc-list__arrow {
+    transition: color var(--transition-fast);
+  }
+
+  .doc-list__link:hover .doc-list__arrow,
+  .doc-list__link:focus-visible .doc-list__arrow {
+    color: var(--color-brand);
+  }
+
+  @media (max-width: 47.999rem) {
+    .doc-list__link {
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: var(--space-2) var(--space-3);
+    }
+
+    .doc-list__title {
+      font-size: var(--font-size-base);
+    }
+
+    .doc-list__meta {
+      grid-column: 2;
+      justify-content: space-between;
+    }
+  }
+</style>

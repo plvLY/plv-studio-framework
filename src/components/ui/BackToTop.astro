@@ -1,0 +1,114 @@
+---
+interface Props {
+  /** 按钮可见文字，默认 TOP。 */
+  text?: string;
+  /** 无障碍标签，屏幕阅读器读到的内容。 */
+  label?: string;
+  /** 页面滚动超过多少像素后出现，默认 640。 */
+  threshold?: number;
+}
+
+const { text = 'TOP', label = '回到顶部', threshold = 640 } = Astro.props;
+---
+
+<button
+  class="back-to-top"
+  type="button"
+  data-back-to-top
+  data-threshold={String(threshold)}
+  aria-label={label}
+  title={label}
+>
+  <span class="back-to-top__arrow" aria-hidden="true">↑</span>
+  <span class="back-to-top__text">{text}</span>
+</button>
+
+<script>
+  /* 长页面回顶：滚动超过阈值后淡入，点击平滑回到顶部。
+     组件在页面加载时执行一次，重复使用也能各自独立工作。 */
+  const buttons = document.querySelectorAll<HTMLElement>('[data-back-to-top]');
+
+  buttons.forEach((button) => {
+    const threshold = Number(button.dataset.threshold ?? 640);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const sync = () => {
+      button.toggleAttribute('data-visible', window.scrollY > threshold);
+    };
+
+    button.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    });
+
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+  });
+</script>
+
+<style>
+  .back-to-top {
+    position: fixed;
+    right: var(--space-6);
+    bottom: var(--space-6);
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    /* 未出现时既不可见也不可聚焦，避免键盘 Tab 进入隐藏控件 */
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity var(--transition-fast),
+      transform var(--transition-fast),
+      visibility 0s linear var(--transition-fast);
+  }
+
+  .back-to-top[data-visible] {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity var(--transition-fast),
+      transform var(--transition-fast),
+      visibility 0s;
+  }
+
+  .back-to-top:hover {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+
+  .back-to-top:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  .back-to-top__arrow {
+    font-size: var(--font-size-sm);
+    line-height: 1;
+  }
+
+  @media (max-width: 47.999rem) {
+    .back-to-top {
+      right: var(--space-4);
+      bottom: var(--space-4);
+    }
+  }
+
+  @media print {
+    .back-to-top {
+      display: none;
+    }
+  }
+</style>

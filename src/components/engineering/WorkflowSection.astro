@@ -1,6 +1,5 @@
 ---
 import type { EngineeringItem } from '../../lib/contracts';
-import IndexBadge from '../ui/IndexBadge.astro';
 
 interface Props {
   processes: readonly EngineeringItem[];
@@ -19,13 +18,16 @@ const { processes, compact = false } = Astro.props;
           <h3 class="workflow__title" id={`workflow-${process.id}`}>
             {process.title}
           </h3>
+          {process.scope && <p class="workflow__scope">{process.scope}</p>}
           <p class="workflow__summary">{process.summary}</p>
         </header>
 
         <ol class="workflow__steps">
           {process.steps.map((step, index) => (
             <li class="workflow__step">
-              <IndexBadge value={index + 1} />
+              <span class="workflow__step-node" aria-hidden="true">
+                {String(index + 1).padStart(2, '0')}
+              </span>
               <span class="workflow__step-body">
                 <span class="workflow__step-title">{step.title}</span>
                 {!compact && step.summary && (
@@ -36,9 +38,11 @@ const { processes, compact = false } = Astro.props;
           ))}
         </ol>
 
-        <a class="workflow__link" href={`/engineering/${process.category}/${process.id}/`}>
-          查看完整流程 <span aria-hidden="true">→</span>
-        </a>
+        <footer class="workflow__foot">
+          <a class="workflow__link" href={`/engineering/${process.category}/${process.id}/`}>
+            查看完整流程 <span aria-hidden="true">→</span>
+          </a>
+        </footer>
       </section>
     ))
   }
@@ -48,7 +52,7 @@ const { processes, compact = false } = Astro.props;
   .workflow-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-8) var(--space-6);
+    gap: var(--space-6);
   }
 
   .workflow {
@@ -77,6 +81,15 @@ const { processes, compact = false } = Astro.props;
     line-height: var(--line-height-heading);
   }
 
+  /* 适用范围标签：说明这条流程管什么，避免两条流程并列时难以区分 */
+  .workflow__scope {
+    margin: 0;
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
   .workflow__summary {
     margin: 0;
     color: var(--color-text-secondary);
@@ -84,6 +97,7 @@ const { processes, compact = false } = Astro.props;
     line-height: 1.7;
   }
 
+  /* 纵向时间线：节点圆点 + 连接线，替代纯编号列表 */
   .workflow__steps {
     display: grid;
     gap: var(--space-4);
@@ -93,20 +107,44 @@ const { processes, compact = false } = Astro.props;
   }
 
   .workflow__step {
+    position: relative;
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: 24px minmax(0, 1fr);
     gap: var(--space-3);
     align-items: baseline;
   }
 
-  .workflow__step > :global(.index-badge) {
-    align-self: start;
-    margin-top: 3px;
+  /* 连接线：画在节点列中，最后一步不画 */
+  .workflow__step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 26px;
+    bottom: calc(var(--space-4) * -1);
+    left: 11px;
+    width: var(--border-width);
+    background: var(--color-border);
+  }
+
+  .workflow__step-node {
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
   }
 
   .workflow__step-body {
     display: grid;
     gap: 2px;
+    padding-top: 2px;
   }
 
   .workflow__step-title {
@@ -122,9 +160,14 @@ const { processes, compact = false } = Astro.props;
     line-height: 1.7;
   }
 
-  .workflow__link {
+  /* 底部入口固定在卡片底部，两张卡的链接保持同一基线 */
+  .workflow__foot {
     margin-top: auto;
-    align-self: flex-start;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .workflow__link {
     color: var(--color-text-primary);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);

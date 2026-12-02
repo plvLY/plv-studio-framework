@@ -12,7 +12,7 @@ const { models } = Astro.props;
   {
     models.map((model, index) => (
       <article class="model-card">
-        <p class="model-card__index">{String(index + 1).padStart(2, '0')}</p>
+        <p class="model-card__index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</p>
 
         <h3 class="model-card__title">
           <a class="model-card__link" href={`/engineering/${model.category}/${model.id}/`}>
@@ -23,16 +23,22 @@ const { models } = Astro.props;
         <p class="model-card__summary">{model.summary}</p>
 
         {model.highlights.length > 0 && (
-          <ol class="model-card__flow" aria-label={`${model.title}结构`}>
-            {model.highlights.map((highlight) => (
-              <li class="model-card__node">{highlight}</li>
-            ))}
-          </ol>
+          <div class="model-card__points">
+            <p class="model-card__points-label">结构要点</p>
+            <ul class="model-card__points-list">
+              {model.highlights.map((highlight) => (
+                <li class="model-card__point">{highlight}</li>
+              ))}
+            </ul>
+          </div>
         )}
 
-        <span class="model-card__more" aria-hidden="true">
-          查看模型 →
-        </span>
+        <p class="model-card__foot">
+          <time datetime={model.updatedAt}>{model.updatedAt}</time>
+          <span class="model-card__more" aria-hidden="true">
+            查看模型 →
+          </span>
+        </p>
       </article>
     ))
   }
@@ -64,9 +70,10 @@ const { models } = Astro.props;
 
   .model-card__index {
     margin: 0;
-    color: var(--color-gray-500);
+    color: var(--color-text-tertiary);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
     letter-spacing: 0.08em;
   }
 
@@ -96,34 +103,55 @@ const { models } = Astro.props;
     line-height: 1.7;
   }
 
-  .model-card__flow {
+  /* 结构要点用中性标签呈现：
+     highlights 既有顺序型（生命周期阶段），也有并列型（交付形态），
+     统一加箭头会暗示不存在的先后关系，因此只做分组，不做连线。 */
+  .model-card__points {
+    margin-top: var(--space-2);
+  }
+
+  .model-card__points-label {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
+  }
+
+  .model-card__points-list {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: var(--space-2);
-    margin: auto 0 0;
-    padding: var(--space-3) 0 0;
+    margin: 0;
+    padding: 0;
     list-style: none;
   }
 
-  .model-card__node {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--color-text-primary);
-    font-family: var(--font-family-mono);
+  .model-card__point {
+    padding: 3px 8px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
     font-size: var(--font-size-xs);
-    letter-spacing: 0.02em;
+    line-height: 1.6;
   }
 
-  .model-card__node:not(:last-child)::after {
-    content: '→';
-    color: var(--color-brand);
+  .model-card__foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: auto 0 0;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
   }
 
   .model-card__more {
-    color: var(--color-text-tertiary);
-    font-size: var(--font-size-xs);
     transition: color var(--transition-fast);
   }
 

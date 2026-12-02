@@ -37,6 +37,11 @@ const engineeringHighlights = selectFeatured(engineeringItems, ENGINEERING_HIGHL
 const categoryNameOf = (id: string) =>
   engineeringCategories.find((category) => category.id === id)?.name ?? id;
 
+/** 分类名称映射，供工程预览组件展示标签，避免各处硬编码分类名。 */
+const categoryNames = Object.fromEntries(
+  engineeringCategories.map((category) => [category.id, category.name]),
+) as Record<string, string>;
+
 // Recent Updates：合并项目动态与工程动态，按真实日期倒序，只保留摘要与入口。
 const recentUpdates = [
   ...deriveProjectUpdates(data.changelogs, data.projects).map((update) => ({
@@ -129,6 +134,7 @@ const description = data.profile.seo.defaultDescription;
         <EngineeringPreview
           intro={data.engineering.index.intro ?? '工程体系整理中。'}
           items={engineeringHighlights}
+          categoryNames={categoryNames}
         />
       ) : (
         <EmptyState

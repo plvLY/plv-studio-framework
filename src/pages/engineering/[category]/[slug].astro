@@ -5,9 +5,10 @@ import {
   getEngineeringDocument,
   loadSiteData,
 } from '../../../lib/data-source';
-import { findEngineeringCategory } from '../../../lib/engineering';
+import { findEngineeringCategory, sortByOrder, stripLeadingTitle } from '../../../lib/engineering';
 import { renderMarkdown } from '../../../lib/markdown';
 import EngineeringDetail from '../../../components/engineering/EngineeringDetail.astro';
+import BackToTop from '../../../components/ui/BackToTop.astro';
 
 export async function getStaticPaths() {
   const engineering = await getEngineering();
@@ -34,10 +35,22 @@ const [data, document] = await Promise.all([
 
 const engineering = data.engineering;
 const category = findEngineeringCategory(engineering?.index, document.item.category);
-const siblings = engineering?.items.filter((item) => item.category === document.item.category) ?? [];
+const siblings = sortByOrder(
+  engineering?.items.filter((item) => item.category === document.item.category) ?? [],
+);
 
+/* 同类内容按 order 排序后定位当前项，得到上一篇与下一篇 */
+const currentIndex = siblings.findIndex((item) => item.id === document.item.id);
+const prevItem = currentIndex > 0 ? siblings[currentIndex - 1] : undefined;
+const nextItem =
+  currentIndex !== -1 && currentIndex < siblings.length - 1 ? siblings[currentIndex + 1] : undefined;
+
+const toPagerLink = (item: typeof prevItem) =>
+  item ? { href: `/engineering/${item.category}/${item.id}/`, title: item.title } : undefined;
+
+/* 正文首行的一级标题与页头标题重复，去掉后避免出现两个 h1 */
 const { html, headings } = await renderMarkdown(
-  document.body,
+  stripLeadingTitle(document.body, document.item.title),
   'engineering',
   '/images/engineering',
 );
@@ -53,5 +66,9 @@ const description = document.item.summary;
     html={html}
     headings={headings}
     siblings={siblings}
+    prev={toPagerLink(prevItem)}
+    next={toPagerLink(nextItem)}
   />
+
+  <BackToTop />
 </PageLayout>

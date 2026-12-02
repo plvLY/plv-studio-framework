@@ -10,7 +10,6 @@ import EngineeringUpdates from '../../components/engineering/EngineeringUpdates.
 import PageHeader from '../../components/ui/PageHeader.astro';
 import SectionHeading from '../../components/ui/SectionHeading.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
-import BackToTop from '../../components/ui/BackToTop.astro';
 
 const data = await loadSiteData();
 const engineering = data.engineering;
@@ -192,8 +191,6 @@ const description = '工程流程、工程模型、实践方法与技术架构�
       </section>
     )
   }
-
-  <BackToTop />
 </PageLayout>
 
 <style>

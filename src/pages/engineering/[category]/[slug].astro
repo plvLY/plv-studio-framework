@@ -8,7 +8,6 @@ import {
 import { findEngineeringCategory, sortByOrder, stripLeadingTitle } from '../../../lib/engineering';
 import { renderMarkdown } from '../../../lib/markdown';
 import EngineeringDetail from '../../../components/engineering/EngineeringDetail.astro';
-import BackToTop from '../../../components/ui/BackToTop.astro';
 
 export async function getStaticPaths() {
   const engineering = await getEngineering();
@@ -69,6 +68,4 @@ const description = document.item.summary;
     prev={toPagerLink(prevItem)}
     next={toPagerLink(nextItem)}
   />
-
-  <BackToTop />
 </PageLayout>

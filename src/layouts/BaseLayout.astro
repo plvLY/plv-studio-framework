@@ -5,6 +5,7 @@ import SkipLink from '../components/layout/SkipLink.astro';
 import SiteHeader from '../components/layout/SiteHeader.astro';
 import SiteFooter from '../components/layout/SiteFooter.astro';
 import ThemeScript from '../components/layout/ThemeScript.astro';
+import BackToTop from '../components/ui/BackToTop.astro';
 
 interface Props {
   title?: string;
@@ -58,6 +59,8 @@ const pageDescription = description ?? profile.seo.defaultDescription;
       <slot />
     </main>
     <SiteFooter profile={profile} />
+    <!-- 长页面回顶：全站统一挂载，短页面因滚动距离不足不会显示 -->
+    <BackToTop />
 
     <script>
       // 英文与数字统一使用等宽字体：包裹文本节点，跳过代码、图标等区域。

@@ -14,8 +14,8 @@ const categoryNames = Object.fromEntries(
   categories.map((category) => [category.id, category.name]),
 ) as Record<string, string>;
 
-const title = `工程动态 — ${data.profile.brand.studioName}`;
-const description = 'PLV Studio 工程模型、实践方法与技术规范的更新记录。';
+const title = `内容变更记录 — ${data.profile.brand.studioName}`;
+const description = 'PLV Studio 工程内容的新增与修订记录，由各篇内容自带的变更记录生成。';
 ---
 
 <PageLayout title={title} description={description}>
@@ -25,12 +25,12 @@ const description = 'PLV Studio 工程模型、实践方法与技术规范的更
       <span aria-hidden="true">/</span>
       <a href="/engineering/">工程</a>
       <span aria-hidden="true">/</span>
-      <span aria-current="page">工程动态</span>
+      <span aria-current="page">内容变更记录</span>
     </nav>
 
     <PageHeader
-      title="工程动态"
-      description="记录通用方法、模型和规范的变化；项目开发日志仍保留在项目模块。"
+      title="内容变更记录"
+      description="工程内容的新增与修订，按时间倒序排列；本站自身的开发日志保留在项目模块。"
       meta={`共 ${updates.length} 条`}
     />
 
@@ -40,8 +40,8 @@ const description = 'PLV Studio 工程模型、实践方法与技术规范的更
           <EngineeringUpdates updates={updates} categoryNames={categoryNames} />
         ) : (
           <EmptyState
-            title="暂无工程动态"
-            description="工程内容发生更新后，会在这里按时间记录。"
+            title="暂无变更记录"
+            description="工程内容新增或修订后，会在这里按时间记录。"
             linkHref="/engineering/"
             linkLabel="返回工程"
           />

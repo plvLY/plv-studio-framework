@@ -1,5 +1,19 @@
 import type { EngineeringCategory, EngineeringIndex, EngineeringItem } from './contracts';
 
+/** 由内容变更记录派生出的动态条目。 */
+export interface DerivedEngineeringUpdate {
+  id: string;
+  date: string;
+  /** 所属内容的标题。 */
+  title: string;
+  /** 本次变更说明。 */
+  summary: string;
+  category: EngineeringItem['category'];
+  href: string;
+  /** 内容的第一条记录为新增，之后为修订。 */
+  type: 'created' | 'revised';
+}
+
 export function engineeringItemsOf(
   items: readonly EngineeringItem[],
   category: EngineeringItem['category'],
@@ -15,20 +29,16 @@ export function sortByOrder(items: readonly EngineeringItem[]): EngineeringItem[
 }
 
 /**
- * 优先取 featured 内容；没有精选时回退到全部内容，并限制数量。
- * 精选项之间仍按 order 升序，避免出现顺序随数据数组漂移的情况。
+ * 取分类内的首页精选内容：order 升序的前 limit 篇。
  *
- * featured 是「首页各分区的展示口径」，分类页不受此限制：
- * 同一分类下精选与全量并存时，首页只露精选、分类页给全量。
+ * 精选不逐篇标记，由分类的 featuredLimit 与 order 共同决定，
+ * 新增内容只需给 order，不必额外决定「是否进首页精选」。
  */
-export function selectFeatured(
+export function selectHighlights(
   items: readonly EngineeringItem[],
   limit: number,
 ): EngineeringItem[] {
-  const featured = items.filter((item) => item.featured);
-  const source = featured.length > 0 ? featured : [...items];
-
-  return sortByOrder(source).slice(0, limit);
+  return sortByOrder(items).slice(0, limit);
 }
 
 /**
@@ -81,6 +91,73 @@ export function countByCategory(
 
     return counts;
   }, {});
+}
+
+/**
+ * 由内容自带的变更记录派生动态流。
+ *
+ * 动态不再是独立维护的数据文件，而是内容的函数：
+ * 每篇内容的每条变更记录展开成一条动态，链接指向内容本身。
+ * 站点自身的开发事件不属于工程内容，不在这里出现。
+ */
+export function deriveEngineeringUpdates(
+  items: readonly EngineeringItem[],
+): DerivedEngineeringUpdate[] {
+  const rows: Array<{
+    update: DerivedEngineeringUpdate;
+    order: number;
+    index: number;
+  }> = [];
+
+  items.forEach((item) => {
+    item.changes.forEach((change, index) => {
+      rows.push({
+        order: item.order,
+        index,
+        update: {
+          id: `${item.id}-${change.date}-${index}`,
+          date: change.date,
+          title: item.title,
+          summary: change.note,
+          category: item.category,
+          href: `/engineering/${item.category}/${item.id}/`,
+          type: index === 0 ? 'created' : 'revised',
+        },
+      });
+    });
+  });
+
+  // 日期倒序；同一天按内容 order 与记录先后排序，保证多次构建结果一致。
+  rows.sort(
+    (left, right) =>
+      right.update.date.localeCompare(left.update.date) ||
+      left.order - right.order ||
+      left.index - right.index,
+  );
+
+  return rows.map((row) => row.update);
+}
+
+/**
+ * 按内容去重：同一篇内容只保留最近的一条记录。
+ *
+ * 用于首页这类需要「最近改了什么」的场景——
+ * 一篇文档连续改了三次时，全量流里会有三条，首页只该露一次。
+ */
+export function dedupeByContent(
+  updates: readonly DerivedEngineeringUpdate[],
+): DerivedEngineeringUpdate[] {
+  const seen = new Set<string>();
+
+  return updates.filter((update) => {
+    if (seen.has(update.href)) {
+      return false;
+    }
+
+    seen.add(update.href);
+
+    return true;
+  });
 }
 
 export function findEngineeringCategory(

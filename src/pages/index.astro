@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
 import { deriveFeatured, deriveProjectStats, deriveProjectUpdates } from '../lib/derive';
-import { selectAcrossCategories } from '../lib/engineering';
+import { dedupeByContent, selectAcrossCategories } from '../lib/engineering';
 import { ENGINEERING_CONTENT_CATEGORIES } from '../lib/contracts';
 import Hero from '../components/project/Hero.astro';
 import StudioOverview from '../components/project/StudioOverview.astro';
@@ -62,13 +62,14 @@ const recentUpdates = [
     source: update.projectTitle,
     href: `/projects/${update.slug}/`,
   })),
-  ...(data.engineering?.updates ?? []).map((update) => ({
+  // 工程侧按内容去重：同一篇内容连续修订只保留最近一次，避免首页连着出现同一条。
+  ...dedupeByContent(data.engineering?.updates ?? []).map((update) => ({
     date: update.date,
     title: update.title,
     summary: update.summary,
     type: 'engineering' as const,
     source: categoryNameOf(update.category),
-    href: update.href ?? `/engineering/${update.category}/`,
+    href: update.href,
   })),
 ]
   .sort((left, right) => right.date.localeCompare(left.date))

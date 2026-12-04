@@ -18,6 +18,8 @@ interface PagerLink {
 interface Props {
   item: EngineeringItem;
   category?: EngineeringCategory;
+  /** 全部内容分类，用于侧栏的分类导航。 */
+  categories?: readonly EngineeringCategory[];
   html: string;
   headings: readonly HeadingItem[];
   siblings: readonly EngineeringItem[];
@@ -25,7 +27,7 @@ interface Props {
   next?: PagerLink;
 }
 
-const { item, category, html, headings, siblings, prev, next } = Astro.props;
+const { item, category, categories = [], html, headings, siblings, prev, next } = Astro.props;
 
 const tocItems = headings
   .filter((heading) => heading.depth === 2 || heading.depth === 3)
@@ -33,6 +35,9 @@ const tocItems = headings
 
 const categoryName = category?.name ?? item.category;
 const categoryHref = `/engineering/${item.category}/`;
+
+/** 变更记录倒序：最近一次排在最前。 */
+const changes = [...item.changes].reverse();
 ---
 
 <div class="container engineering-detail">
@@ -63,6 +68,22 @@ const categoryHref = `/engineering/${item.category}/`;
     <article class="engineering-detail__main">
       <MarkdownBody html={html} />
 
+      {
+        changes.length > 0 && (
+          <section class="engineering-detail__changes">
+            <p class="engineering-detail__changes-label">变更记录</p>
+            <ol class="engineering-detail__changes-list">
+              {changes.map((change) => (
+                <li class="engineering-detail__change">
+                  <time datetime={change.date}>{change.date}</time>
+                  <span class="engineering-detail__change-note">{change.note}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )
+      }
+
       <DocPager prev={prev} next={next} />
     </article>
 
@@ -85,6 +106,26 @@ const categoryHref = `/engineering/${item.category}/`;
                 </li>
               ))}
             </ol>
+          </section>
+        )
+      }
+
+      {
+        categories.length > 1 && (
+          <section class="engineering-detail__categories">
+            <p class="engineering-detail__aside-label">其他分类</p>
+            <ul class="engineering-detail__category-list">
+              {categories.map((entry) => (
+                <li>
+                  <a
+                    href={entry.href}
+                    aria-current={entry.id === item.category ? 'page' : undefined}
+                  >
+                    {entry.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         )
       }
@@ -114,7 +155,6 @@ const categoryHref = `/engineering/${item.category}/`;
 
   .engineering-detail__crumbs a:hover {
     color: var(--color-brand);
-    text-decoration: underline;
   }
 
   .engineering-detail__head {
@@ -185,6 +225,50 @@ const categoryHref = `/engineering/${item.category}/`;
     min-width: 0;
   }
 
+  /* 本篇变更记录：内容自带的历史，就地展示，不必去变更记录页查 */
+  .engineering-detail__changes {
+    margin-top: var(--space-10);
+    padding-top: var(--space-6);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .engineering-detail__changes-label {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.08em;
+  }
+
+  .engineering-detail__changes-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .engineering-detail__change {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
+    font-size: var(--font-size-sm);
+  }
+
+  .engineering-detail__change time {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .engineering-detail__change-note {
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+  }
+
   .engineering-detail__aside {
     display: grid;
     align-content: start;
@@ -192,7 +276,8 @@ const categoryHref = `/engineering/${item.category}/`;
     min-width: 0;
   }
 
-  .engineering-detail__siblings {
+  .engineering-detail__siblings,
+  .engineering-detail__categories {
     padding-top: var(--space-4);
     border-top: var(--border-width) solid var(--color-border);
   }
@@ -206,7 +291,8 @@ const categoryHref = `/engineering/${item.category}/`;
     letter-spacing: 0.08em;
   }
 
-  .engineering-detail__sibling-list {
+  .engineering-detail__sibling-list,
+  .engineering-detail__category-list {
     display: grid;
     gap: 2px;
     margin: 0;
@@ -214,7 +300,8 @@ const categoryHref = `/engineering/${item.category}/`;
     list-style: none;
   }
 
-  .engineering-detail__sibling-list a {
+  .engineering-detail__sibling-list a,
+  .engineering-detail__category-list a {
     display: block;
     padding: 6px 8px;
     border-radius: var(--radius-sm);
@@ -224,12 +311,14 @@ const categoryHref = `/engineering/${item.category}/`;
     text-decoration: none;
   }
 
-  .engineering-detail__sibling-list a:hover {
+  .engineering-detail__sibling-list a:hover,
+  .engineering-detail__category-list a:hover {
     background: var(--color-surface);
     color: var(--color-text-primary);
   }
 
-  .engineering-detail__sibling-list a[aria-current='page'] {
+  .engineering-detail__sibling-list a[aria-current='page'],
+  .engineering-detail__category-list a[aria-current='page'] {
     background: var(--color-brand-soft);
     color: var(--color-brand);
     font-weight: var(--font-weight-semibold);
@@ -251,6 +340,11 @@ const categoryHref = `/engineering/${item.category}/`;
   @media (max-width: 47.999rem) {
     .engineering-detail__title {
       font-size: var(--font-size-2xl);
+    }
+
+    .engineering-detail__change {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
     }
   }
 </style>

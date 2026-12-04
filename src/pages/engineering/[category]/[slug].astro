@@ -38,6 +38,11 @@ const siblings = sortByOrder(
   engineering?.items.filter((item) => item.category === document.item.category) ?? [],
 );
 
+/* 侧栏分类导航：让读者不必退回工程首页就能在四个分类之间跳转 */
+const categories = [...(engineering?.index.categories ?? [])].sort(
+  (left, right) => left.order - right.order || left.id.localeCompare(right.id),
+);
+
 /* 同类内容按 order 排序后定位当前项，得到上一篇与下一篇 */
 const currentIndex = siblings.findIndex((item) => item.id === document.item.id);
 const prevItem = currentIndex > 0 ? siblings[currentIndex - 1] : undefined;
@@ -62,6 +67,7 @@ const description = document.item.summary;
   <EngineeringDetail
     item={document.item}
     category={category}
+    categories={categories}
     html={html}
     headings={headings}
     siblings={siblings}

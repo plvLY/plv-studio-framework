@@ -1,7 +1,12 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import { loadSiteData } from '../../lib/data-source';
-import { countByCategory, engineeringItemsOf, selectFeatured } from '../../lib/engineering';
+import {
+  countByCategory,
+  dedupeByContent,
+  engineeringItemsOf,
+  selectHighlights,
+} from '../../lib/engineering';
 import EngineeringCategoryIndex from '../../components/engineering/EngineeringCategoryIndex.astro';
 import WorkflowSection from '../../components/engineering/WorkflowSection.astro';
 import ModelCollection from '../../components/engineering/ModelCollection.astro';
@@ -19,13 +24,15 @@ const categories = [...(engineering?.index.categories ?? [])].sort(
   (left, right) => left.order - right.order || left.id.localeCompare(right.id),
 );
 const allUpdates = engineering?.updates ?? [];
-const updates = allUpdates.slice(0, 3);
 
 /**
- * 首页每个分区只展示精选内容，其余进入分类页查看。
- * 首页负责「读到什么值得读」，分类页负责「这个分类一共有什么」。
+ * 首页「最近更新」只展示最近被改动的若干篇内容。
+ *
+ * 动态流由各篇内容自带的变更记录派生，同一篇内容多次修订会产生多条记录，
+ * 首页按内容去重，只保留每篇的最近一次变更。
  */
-const FEATURED_PER_CATEGORY = 2;
+const RECENT_UPDATE_LIMIT = 2;
+const recentUpdates = dedupeByContent(allUpdates).slice(0, RECENT_UPDATE_LIMIT);
 
 /** 分类 id 到页内分区锚点的映射，目录条与分区标题共用一套锚点。 */
 const SECTION_ANCHORS: Record<string, string> = {
@@ -36,22 +43,31 @@ const SECTION_ANCHORS: Record<string, string> = {
 };
 
 const counts = countByCategory(items);
+const categoryById = new Map(categories.map((category) => [category.id, category]));
 
-const featuredOf = (categoryId: string) =>
-  selectFeatured(engineeringItemsOf(items, categoryId as (typeof items)[number]['category']), FEATURED_PER_CATEGORY);
+/**
+ * 取分类在首页展示的精选内容：order 升序的前 featuredLimit 篇。
+ * 精选不逐篇标记，新增内容只需决定 order。
+ */
+const highlightsOf = (categoryId: string) => {
+  const limit = categoryById.get(categoryId)?.featuredLimit ?? 2;
 
-const processes = featuredOf('workflows');
-const models = featuredOf('models');
-const practices = featuredOf('practices');
-const standards = featuredOf('standards');
+  return selectHighlights(
+    engineeringItemsOf(items, categoryId as (typeof items)[number]['category']),
+    limit,
+  );
+};
+
+const processes = highlightsOf('workflows');
+const models = highlightsOf('models');
+const practices = highlightsOf('practices');
+const standards = highlightsOf('standards');
 
 const categoryNames = Object.fromEntries(
   categories.map((category) => [category.id, category.name]),
 ) as Record<string, string>;
 
-const categoryById = new Map(categories.map((category) => [category.id, category]));
-
-/** 目录条：四个内容分区 + 工程动态，与下方区块一一对应。 */
+/** 目录条：四个内容分区 + 最近更新，与下方区块一一对应。 */
 const indexEntries = [
   ...categories.map((category) => ({
     id: SECTION_ANCHORS[category.id] ?? category.id,
@@ -61,7 +77,7 @@ const indexEntries = [
   })),
   {
     id: 'updates',
-    name: '工程动态',
+    name: '最近更新',
     count: allUpdates.length,
     unit: '条',
   },
@@ -71,7 +87,7 @@ const indexEntries = [
 const countMeta = (total: number, shown: number, unit: string, keyword: string) =>
   shown < total ? `共 ${total} ${unit} · ${keyword} ${shown} ${unit}` : `共 ${total} ${unit}`;
 
-const latestUpdate = [items.map((item) => item.updatedAt), updates.map((u) => u.date)]
+const latestUpdate = [items.map((item) => item.updatedAt), allUpdates.map((u) => u.date)]
   .flat()
   .sort()
   .at(-1);
@@ -99,7 +115,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
         {
           latestUpdate && (
             <span class="engineering-facts__item">
-              <span class="engineering-facts__unit">最近更新</span>
+              <span class="engineering-facts__unit">最后更新</span>
               <time class="engineering-facts__value engineering-facts__value--date" datetime={latestUpdate}>
                 {latestUpdate}
               </time>
@@ -126,7 +142,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           />
           {
             processes.length > 0 ? (
-              <WorkflowSection processes={processes} />
+              <WorkflowSection processes={processes} dense />
             ) : (
               <EmptyState title="流程内容整理中" description="工作流程与开发流程会在整理完成后出现在这里。" />
             )
@@ -189,16 +205,16 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 
         <section class="container engineering-section" id="updates">
           <SectionHeading
-            kicker="ENGINEERING UPDATES"
-            title="工程动态"
-            description="记录通用方法、模型和规范的变化，与具体项目的开发日志分开维护。"
-            meta={countMeta(allUpdates.length, updates.length, '条', '最新')}
+            kicker="RECENTLY UPDATED"
+            title="最近更新"
+            description="工程内容的新增与修订，由各篇内容自带的变更记录生成。"
+            meta={countMeta(allUpdates.length, recentUpdates.length, '条', '最近')}
             linkHref="/engineering/updates/"
-            linkLabel="查看全部"
+            linkLabel="全部变更"
           />
           {
-            updates.length > 0 ? (
-              <EngineeringUpdates updates={updates} categoryNames={categoryNames} />
+            recentUpdates.length > 0 ? (
+              <EngineeringUpdates updates={recentUpdates} categoryNames={categoryNames} />
             ) : (
               <EmptyState title="暂无工程动态" description="工程内容发生更新后，会在这里按时间记录。" />
             )

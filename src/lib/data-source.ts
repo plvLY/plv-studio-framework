@@ -3,7 +3,6 @@ import type { z } from 'zod';
 import {
   DataContractError,
   engineeringIndexSchema,
-  engineeringUpdatesSchema,
   parseContract,
   profileSchema,
   projectChangelogSchema,
@@ -15,13 +14,13 @@ import {
   type DocumentMeta,
   type EngineeringIndex,
   type EngineeringItem,
-  type EngineeringUpdate,
   type Profile,
   type Project,
   type ProjectChangelog,
   type ProjectsIndex,
   type Skills,
 } from './contracts';
+import { deriveEngineeringUpdates, type DerivedEngineeringUpdate } from './engineering';
 
 /** 单请求超时时间（毫秒）。 */
 const FETCH_TIMEOUT_MS = 10_000;
@@ -57,7 +56,8 @@ export interface LoadedDocument {
 
 export interface EngineeringData {
   index: EngineeringIndex;
-  updates: EngineeringUpdate[];
+  /** 由各篇内容的变更记录派生，不是独立维护的数据。 */
+  updates: DerivedEngineeringUpdate[];
   /** 仅 published 内容，按分类内 order 升序。 */
   items: EngineeringItem[];
 }
@@ -323,21 +323,19 @@ async function checkImage(path: string, file: string, fieldPath: string): Promis
 async function loadSiteDataInternal(): Promise<SiteData> {
   resolveDataBase();
 
-  const [profile, index, skills, engineeringIndex, engineeringUpdates] = await Promise.all([
+  const [profile, index, skills, engineeringIndex] = await Promise.all([
     loadJson('/profile.json', profileSchema),
     loadJson('/projects/index.json', projectsIndexSchema),
     loadOptionalJson('/skills.json', skillsSchema),
     loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
-    loadOptionalJson('/engineering/updates/index.json', engineeringUpdatesSchema),
   ]);
 
   const engineering: EngineeringData | null = engineeringIndex
     ? {
         index: engineeringIndex,
-        updates: [...(engineeringUpdates?.updates ?? [])].sort(
-          // 日期倒序；同日期保持数据文件中的先后顺序。
-          // 不能用 id 兜底排序：id 与新旧无关，会让最新一条动态排到中间去。
-          (left, right) => right.date.localeCompare(left.date),
+        // 动态由内容自带的变更记录派生，不再单独维护动态文件。
+        updates: deriveEngineeringUpdates(
+          engineeringIndex.items.filter((item) => item.status === 'published'),
         ),
         items: engineeringIndex.items
           .filter((item) => item.status === 'published')
@@ -369,7 +367,6 @@ async function loadSiteDataInternal(): Promise<SiteData> {
     projects,
     changelogs,
     engineering: engineering?.index ?? null,
-    engineeringUpdates,
   });
 
   // 工程正文也纳入 validate:data，避免只有构建详情页时才发现缺文或坏链。

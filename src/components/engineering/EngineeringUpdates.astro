@@ -1,8 +1,8 @@
 ---
-import type { EngineeringUpdate } from '../../lib/contracts';
+import type { DerivedEngineeringUpdate } from '../../lib/engineering';
 
 interface Props {
-  updates: readonly EngineeringUpdate[];
+  updates: readonly DerivedEngineeringUpdate[];
   /** 分类 id 到展示名称的映射，由页面从索引数据传入。 */
   categoryNames: Record<string, string>;
   /** 首页展示“全部动态”入口。 */
@@ -14,13 +14,18 @@ const { updates, categoryNames, showAllLink = false } = Astro.props;
 /**
  * 连续同分类的条目只显示一次分类标签。
  *
- * 动态条目按时间排列，同一批改动通常属于同一分类，逐条重复分类名
+ * 变更记录按时间排列，同一批改动常属于同一分类，逐条重复分类名
  * 会让「工程流程」这类词在页面上高频出现。用 visibility 隐藏而非移除，
  * 保留占位以保证各条目的标题仍在同一基线上。
  */
 const categoryVisible = updates.map(
   (update, index) => index === 0 || updates[index - 1].category !== update.category,
 );
+
+const typeLabel: Record<DerivedEngineeringUpdate['type'], string> = {
+  created: '新增',
+  revised: '修订',
+};
 ---
 
 <div class="engineering-updates">
@@ -33,22 +38,24 @@ const categoryVisible = updates.map(
           </time>
 
           <div class="engineering-update__body">
-            <p
-              class:list={[
-                'engineering-update__category',
-                { 'engineering-update__category--hidden': !categoryVisible[index] },
-              ]}
-            >
-              {categoryNames[update.category] ?? update.category}
+            <p class="engineering-update__labels">
+              <span class="engineering-update__type" data-type={update.type}>
+                {typeLabel[update.type]}
+              </span>
+
+              <span
+                class:list={[
+                  'engineering-update__category',
+                  { 'engineering-update__category--hidden': !categoryVisible[index] },
+                ]}
+              >
+                {categoryNames[update.category] ?? update.category}
+              </span>
             </p>
 
-            {update.href ? (
-              <a class="engineering-update__title" href={update.href}>
-                {update.title}
-              </a>
-            ) : (
-              <span class="engineering-update__title">{update.title}</span>
-            )}
+            <a class="engineering-update__title" href={update.href}>
+              {update.title}
+            </a>
 
             <p class="engineering-update__summary">{update.summary}</p>
           </div>
@@ -60,7 +67,7 @@ const categoryVisible = updates.map(
   {
     showAllLink && (
       <a class="engineering-updates__all" href="/engineering/updates/">
-        查看全部动态 <span aria-hidden="true">→</span>
+        查看全部变更记录 <span aria-hidden="true">→</span>
       </a>
     )
   }
@@ -100,10 +107,33 @@ const categoryVisible = updates.map(
     gap: var(--space-1);
   }
 
-  /* 分类标签承担页面里的品牌色点缀，尺寸保持最小 */
-  .engineering-update__category {
+  /* 标签行：变更类型 + 所属分类，两者都保持最小尺寸 */
+  .engineering-update__labels {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
     margin: 0;
+  }
+
+  /* 「新增 / 修订」是变更记录最关键的信息，用带边框的小标签标出 */
+  .engineering-update__type {
+    padding: 1px 6px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+  }
+
+  .engineering-update__type[data-type='created'] {
+    border-color: var(--color-brand);
     color: var(--color-brand);
+  }
+
+  .engineering-update__category {
+    color: var(--color-text-secondary);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
     letter-spacing: 0.04em;

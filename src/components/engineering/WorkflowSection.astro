@@ -5,15 +5,24 @@ interface Props {
   processes: readonly EngineeringItem[];
   /** 首页只展示步骤，不展开说明。 */
   compact?: boolean;
+  /**
+   * 首页紧凑模式：步骤收成一行编号链，不画节点与连接线。
+   *
+   * 完整步骤与说明保留在内容正文与详情页。
+   */
+  dense?: boolean;
 }
 
-const { processes, compact = false } = Astro.props;
+const { processes, compact = false, dense = false } = Astro.props;
 ---
 
 <div class="workflow-grid">
   {
     processes.map((process) => (
-      <section class="workflow" aria-labelledby={`workflow-${process.id}`}>
+      <section
+        class:list={['workflow', { 'workflow--dense': dense }]}
+        aria-labelledby={`workflow-${process.id}`}
+      >
         <header class="workflow__head">
           <h3 class="workflow__title" id={`workflow-${process.id}`}>
             {process.title}
@@ -30,7 +39,7 @@ const { processes, compact = false } = Astro.props;
               </span>
               <span class="workflow__step-body">
                 <span class="workflow__step-title">{step.title}</span>
-                {!compact && step.summary && (
+                {!compact && !dense && step.summary && (
                   <span class="workflow__step-summary">{step.summary}</span>
                 )}
               </span>
@@ -177,6 +186,54 @@ const { processes, compact = false } = Astro.props;
 
   .workflow__link:hover {
     color: var(--color-brand);
+  }
+
+  /* 紧凑模式：步骤收成一行编号链。
+     去掉节点圆点与连接线，顺序改由编号承担，完整流程留在详情页。 */
+  .workflow--dense {
+    gap: var(--space-4);
+  }
+
+  .workflow--dense .workflow__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .workflow--dense .workflow__step {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    grid-template-columns: none;
+    padding: 4px 10px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  /* 紧凑模式不画连接线：步骤会折行，连接线会指向空白 */
+  .workflow--dense .workflow__step::before {
+    display: none;
+  }
+
+  .workflow--dense .workflow__step-node {
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+  }
+
+  .workflow--dense .workflow__step-body {
+    display: inline;
+    padding-top: 0;
+  }
+
+  .workflow--dense .workflow__step-title {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
   }
 
   @media (max-width: 63.999rem) {

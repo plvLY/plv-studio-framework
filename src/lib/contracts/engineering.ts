@@ -24,13 +24,29 @@ const categorySchema = z.strictObject({
   summary: nonEmptyString,
   href: engineeringHrefSchema,
   order: z.number().int().min(1),
-  /** 横跨两列的重点卡片。 */
-  wide: z.boolean().optional(),
+  /**
+   * 该分类在首页分区展示的条数。
+   *
+   * 精选不再逐篇标记，而是取分类内 order 升序的前 N 篇：
+   * 新增内容只需决定 order，无需额外决定「是否进首页精选」。
+   */
+  featuredLimit: z.number().int().min(1).max(10).default(2),
 });
 
 const stepSchema = z.strictObject({
   title: nonEmptyString,
   summary: z.string().optional(),
+});
+
+/**
+ * 一条内容变更记录。
+ *
+ * 变更记录是动态流的唯一来源：页面上的「变更记录」由内容自带的 changes 派生，
+ * 不再单独维护一份动态文件。
+ */
+const changeSchema = z.strictObject({
+  date: dateSchema,
+  note: nonEmptyString,
 });
 
 const itemSchema = z
@@ -43,22 +59,20 @@ const itemSchema = z
       .string()
       .regex(/^(?:[a-z0-9-]+\/)+[a-z0-9-]+\.md$/, '内容路径应为 {category}/{file}.md'),
     status: engineeringStatusSchema,
-    /**
-     * 是否为首页精选。
-     *
-     * 精选集是首页各分区的展示口径，分类页仍展示该分类的全部内容，
-     * 两者分工由此字段保证：同一分类下既有精选也有非精选时，
-     * 首页只露精选、分类页给全量。
-     */
-    featured: z.boolean().default(false),
     order: z.number().int().min(1),
-    updatedAt: dateSchema,
     /** 适用范围标签，说明该内容约束或服务于什么范围。 */
     scope: z.string().optional(),
     /** 流程类内容的步骤，用于首页时间线预览。 */
     steps: z.array(stepSchema).default([]),
     /** 模型类内容的结构要点，用于卡片内的结构示意。 */
     highlights: z.array(nonEmptyString).default([]),
+    /**
+     * 内容变更记录，按日期升序。
+     *
+     * 只改内容不新增记录，就不算一次发布级变更：
+     * 动态流不出现该次修订，内容最近更新时间也不变。
+     */
+    changes: z.array(changeSchema).min(1, '至少记录一条变更'),
   })
   .superRefine((item, ctx) => {
     if (!item.path.startsWith(`${item.category}/`)) {
@@ -68,7 +82,28 @@ const itemSchema = z
         message: `内容路径必须位于 ${item.category}/ 目录下`,
       });
     }
-  });
+
+    item.changes.forEach((change, position) => {
+      const previous = item.changes[position - 1];
+
+      if (previous && change.date < previous.date) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['changes', position, 'date'],
+          message: '变更记录必须按日期升序排列',
+        });
+      }
+    });
+  })
+  .transform((item) => ({
+    ...item,
+    /**
+     * 最近更新时间由最后一条变更记录推导。
+     *
+     * 不在数据中手填，避免「改了正文忘了改日期」造成两份日期不一致。
+     */
+    updatedAt: item.changes[item.changes.length - 1].date,
+  }));
 
 export const engineeringIndexSchema = z
   .strictObject({
@@ -115,7 +150,6 @@ export const engineeringIndexSchema = z
     const ids = new Set<string>();
     const paths = new Set<string>();
     const orderByCategory = new Map<string, Set<number>>();
-    const featuredByCategory = new Map<string, number>();
 
     index.items.forEach((item, position) => {
       if (ids.has(item.id)) {
@@ -148,50 +182,11 @@ export const engineeringIndexSchema = z
 
       orders.add(item.order);
       orderByCategory.set(item.category, orders);
-
-      if (item.featured) {
-        featuredByCategory.set(item.category, (featuredByCategory.get(item.category) ?? 0) + 1);
-      }
     });
-
-    // 精选集是首页分区的唯一展示口径：某分类若一篇精选都没有，
-    // 首页会退化成全量展示，与分类页完全重合。
-    ENGINEERING_CONTENT_CATEGORIES.forEach((categoryId) => {
-      const total = index.items.filter((item) => item.category === categoryId).length;
-
-      if (total > 0 && !featuredByCategory.get(categoryId)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['items'],
-          message: `分类 ${categoryId} 没有任何精选内容，首页分区会退化为全量展示`,
-        });
-      }
-    });
-  });
-
-const updateSchema = z.strictObject({
-  id: docIdSchema,
-  title: nonEmptyString,
-  summary: nonEmptyString,
-  date: dateSchema,
-  category: engineeringContentCategorySchema,
-  /** 对应内容入口；不填则只展示动态本身。 */
-  href: engineeringHrefSchema.optional(),
-});
-
-export const engineeringUpdatesSchema = z
-  .strictObject({
-    schemaVersion: schemaVersionSchema,
-    updates: z.array(updateSchema).default([]),
-  })
-  .refine((data) => new Set(data.updates.map((update) => update.id)).size === data.updates.length, {
-    message: '工程动态 id 不能重复',
-    path: ['updates'],
   });
 
 export type EngineeringCategory = z.infer<typeof categorySchema>;
+export type EngineeringChange = z.infer<typeof changeSchema>;
 export type EngineeringItem = z.infer<typeof itemSchema>;
 export type EngineeringIndex = z.infer<typeof engineeringIndexSchema>;
-export type EngineeringUpdate = z.infer<typeof updateSchema>;
-export type EngineeringUpdates = z.infer<typeof engineeringUpdatesSchema>;
 export type EngineeringStatus = z.infer<typeof engineeringStatusSchema>;

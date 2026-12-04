@@ -3,7 +3,6 @@ import {
   ENGINEERING_CONTENT_CATEGORIES,
   type EngineeringIndex,
   type EngineeringItem,
-  type EngineeringUpdates,
 } from './engineering';
 import type { Profile } from './profile';
 import type { Project, ProjectChangelog, ProjectsIndex } from './project';
@@ -14,7 +13,6 @@ export interface DataBundle {
   projects: Record<string, Project>;
   changelogs: Record<string, ProjectChangelog>;
   engineering: EngineeringIndex | null;
-  engineeringUpdates: EngineeringUpdates | null;
 }
 
 /**
@@ -26,7 +24,8 @@ export function validateBundle(bundle: DataBundle): string[] {
   const indexSlugs = bundle.index.projects.map((project) => project.slug);
   const projectSlugs = Object.keys(bundle.projects);
 
-  // ENG-03：工程分类卡片与动态只能链接到有效页面或已发布内容。
+  // ENG-03：工程分类卡片只能链接到有效页面或已发布内容。
+  // 动态由内容派生，链接指向内容自身，不需要额外校验。
   if (bundle.engineering) {
     const routes = publicEngineeringRoutes(bundle.engineering);
 
@@ -37,17 +36,6 @@ export function validateBundle(bundle: DataBundle): string[] {
         `categories.${position}.href`,
         routes,
       );
-    });
-
-    bundle.engineeringUpdates?.updates.forEach((update, position) => {
-      if (update.href) {
-        validateEngineeringHref(
-          update.href,
-          'engineering/updates/index.json',
-          `updates.${position}.href`,
-          routes,
-        );
-      }
     });
   }
 

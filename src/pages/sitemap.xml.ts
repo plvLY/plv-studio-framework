@@ -58,12 +58,10 @@ export const GET: APIRoute = async () => {
     entries.push({ path: `/projects/${item.slug}/`, lastmod: item.lastmod });
 
     item.documents.forEach((document) => {
-      if (document.visibility === 'public') {
-        entries.push({
-          path: `/projects/${item.slug}/docs/${document.id}/`,
-          lastmod: document.date,
-        });
-      }
+      entries.push({
+        path: `/projects/${item.slug}/docs/${document.id}/`,
+        lastmod: document.date,
+      });
     });
   });
 

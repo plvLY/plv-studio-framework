@@ -66,7 +66,7 @@ export function deriveCurrentStage(project: Project): CurrentStage | null {
   if (inProgress) {
     return {
       id: inProgress.id,
-      name: inProgress.name || stageNameOf(inProgress.id),
+      name: stageNameOf(inProgress.id),
       index: project.stages.indexOf(inProgress) + 1,
     };
   }
@@ -78,7 +78,7 @@ export function deriveCurrentStage(project: Project): CurrentStage | null {
   if (pending) {
     return {
       id: pending.id,
-      name: pending.name || stageNameOf(pending.id),
+      name: stageNameOf(pending.id),
       index: project.stages.indexOf(pending) + 1,
     };
   }
@@ -86,7 +86,7 @@ export function deriveCurrentStage(project: Project): CurrentStage | null {
   const last = project.stages[project.stages.length - 1];
 
   return last
-    ? { id: last.id, name: last.name || stageNameOf(last.id), index: project.stages.length }
+    ? { id: last.id, name: stageNameOf(last.id), index: project.stages.length }
     : null;
 }
 
@@ -108,7 +108,7 @@ export function deriveRecentUpdate(
   });
 
   documents.forEach((document) => {
-    if (document.visibility === 'public' && document.date > latest) {
+    if (document.date > latest) {
       latest = document.date;
     }
   });

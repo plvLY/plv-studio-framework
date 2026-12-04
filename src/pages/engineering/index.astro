@@ -92,7 +92,7 @@ const latestUpdate = [items.map((item) => item.updatedAt), allUpdates.map((u) =>
   .sort()
   .at(-1);
 
-const title = `工程 — ${data.profile.brand.studioName}`;
+const title = '工程';
 const description = '工程流程、工程模型、实践方法与技术架构规范，记录 PLV Studio 如何做，以及为什么这样做。';
 ---
 
@@ -135,7 +135,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           <SectionHeading
             kicker={categoryById.get('workflows')?.nameEn}
             title="工程流程"
-            description="工作流程管日常推进，开发流程管单个项目交付。流程是检查清单，不是形式要求。"
+            description={categoryById.get('workflows')?.summary}
             meta={countMeta(counts.workflows ?? 0, processes.length, '篇', '精选')}
             linkHref="/engineering/workflows/"
             linkLabel="查看全部"
@@ -153,7 +153,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           <SectionHeading
             kicker={categoryById.get('models')?.nameEn}
             title="工程模型"
-            description="把工程实践中的状态、阶段和规则抽象为可复用模型，用于统一判断与沟通。"
+            description={categoryById.get('models')?.summary}
             meta={countMeta(counts.models ?? 0, models.length, '篇', '精选')}
             linkHref="/engineering/models/"
             linkLabel="查看全部"
@@ -171,7 +171,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           <SectionHeading
             kicker={categoryById.get('practices')?.nameEn}
             title="实践方法"
-            description="围绕需求、Agent 协作、质量验证和问题排查，沉淀可以重复执行的方法。"
+            description={categoryById.get('practices')?.summary}
             meta={countMeta(counts.practices ?? 0, practices.length, '篇', '精选')}
             linkHref="/engineering/practices/"
             linkLabel="查看全部"
@@ -189,7 +189,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           <SectionHeading
             kicker={categoryById.get('standards')?.nameEn}
             title="技术架构与规范"
-            description="统一系统边界、数据契约、接口约定与工程工具，减少重复决策和隐式约定。"
+            description={categoryById.get('standards')?.summary}
             meta={countMeta(counts.standards ?? 0, standards.length, '篇', '精选')}
             linkHref="/engineering/standards/"
             linkLabel="查看全部"

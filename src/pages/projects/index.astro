@@ -13,7 +13,6 @@ import EmptyState from '../../components/ui/EmptyState.astro';
 const data = await loadSiteData();
 
 const projects = data.index.projects
-  .filter((item) => item.visibility === 'public')
   .map((item) => data.projects[item.slug])
   .filter((project) => Boolean(project));
 
@@ -31,7 +30,7 @@ const studioName = data.profile.brand.studioName;
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-const title = '项目 — PLV Studio';
+const title = '项目';
 const description = 'PLV Studio 的全部公开项目：状态、阶段进度、核心功能与交付形态。';
 ---
 

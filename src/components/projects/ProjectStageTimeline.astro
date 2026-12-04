@@ -1,5 +1,5 @@
 ---
-import { STAGE_STATUS_LABELS } from '../../lib/constants';
+import { STAGE_STATUS_LABELS, stageNameOf } from '../../lib/constants';
 import type { ProjectStage } from '../../lib/contracts';
 
 interface Props {
@@ -21,7 +21,7 @@ const currentId = stages.find((stage) => stage.status === 'in_progress')?.id;
         aria-current={stage.id === currentId ? 'step' : undefined}
       >
         <span class="stage-timeline__marker" aria-hidden="true" />
-        <span class="stage-timeline__name">{stage.name}</span>
+        <span class="stage-timeline__name">{stageNameOf(stage.id)}</span>
         <span class="stage-timeline__status">{STAGE_STATUS_LABELS[stage.status]}</span>
         {variant === 'full' && (
           <span class="stage-timeline__index" aria-hidden="true">

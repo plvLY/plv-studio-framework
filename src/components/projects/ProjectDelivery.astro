@@ -7,7 +7,6 @@ interface Props {
 }
 
 const { delivery } = Astro.props;
-const isExternal = (url: string) => url.startsWith('https://');
 ---
 
 <div class="project-delivery">
@@ -27,24 +26,6 @@ const isExternal = (url: string) => url.startsWith('https://');
   </dl>
 
   <p class="project-delivery__summary">{delivery.summary}</p>
-
-  {
-    delivery.entries.length > 0 && (
-      <ul class="project-delivery__entries">
-        {delivery.entries.map((entry) => (
-          <li>
-            <a
-              href={entry.url}
-              target={isExternal(entry.url) ? '_blank' : undefined}
-              rel={isExternal(entry.url) ? 'noopener noreferrer' : undefined}
-            >
-              {entry.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-    )
-  }
 </div>
 
 <style>
@@ -81,15 +62,5 @@ const isExternal = (url: string) => url.startsWith('https://');
     color: var(--color-text-secondary);
     font-size: var(--font-size-base);
     line-height: var(--line-height-body);
-  }
-
-  .project-delivery__entries {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    margin: var(--space-4) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
   }
 </style>

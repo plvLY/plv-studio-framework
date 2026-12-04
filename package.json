@@ -11,7 +11,9 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
-    "validate:data": "tsx scripts/validate-data.ts"
+    "validate:data": "tsx scripts/validate-data.ts",
+    "new:project": "tsx scripts/new-project.ts",
+    "new:content": "tsx scripts/new-content.ts"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",

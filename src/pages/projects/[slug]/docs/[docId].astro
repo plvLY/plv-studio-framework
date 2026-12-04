@@ -20,9 +20,7 @@ export async function getStaticPaths() {
     const documents = await getDocumentIndex(slug);
 
     for (const document of documents) {
-      if (document.visibility === 'public') {
-        paths.push({ params: { slug, docId: document.id } });
-      }
+      paths.push({ params: { slug, docId: document.id } });
     }
   }
 
@@ -102,13 +100,13 @@ const description = document.meta.summary ?? `${project.title} 设计文档`;
     <p class="doc-aside__label doc-aside__label--spaced">同项目文档</p>
     <ol class="doc-aside__list">
       {
-        documents.map((item) => (
+        documents.map((item, index) => (
           <li>
             <a
               href={`/projects/${slug}/docs/${item.id}/`}
               aria-current={item.id === document.meta.id ? 'page' : undefined}
             >
-              {item.order}. {item.title}
+              {index + 1}. {item.title}
             </a>
           </li>
         ))

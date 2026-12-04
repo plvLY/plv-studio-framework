@@ -5,7 +5,6 @@ import {
   schemaVersionSchema,
   slugSchema,
   socialUrlSchema,
-  themeModeSchema,
 } from './common';
 
 
@@ -24,7 +23,6 @@ export const profileSchema = z.strictObject({
   slug: slugSchema,
   brand: z.strictObject({
     studioName: nonEmptyString,
-    slogan: nonEmptyString,
     positioning: nonEmptyString,
     /** 工作室简介，用于首页 Studio Overview。 */
     intro: z.string().optional(),
@@ -52,13 +50,9 @@ export const profileSchema = z.strictObject({
       }
     }, '站点地址必须是 https'),
     defaultTitle: nonEmptyString,
-    titleTemplate: nonEmptyString,
     defaultDescription: nonEmptyString,
     ogImage: imagePathSchema,
     locale: nonEmptyString,
-  }),
-  theme: z.strictObject({
-    defaultMode: themeModeSchema,
   }),
 });
 

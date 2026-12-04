@@ -395,10 +395,9 @@ async function loadSiteDataInternal(): Promise<SiteData> {
         return;
       }
 
-      // private 文档不请求正文，也不参与索引与路由。
-      const visible = project.documents
-        .filter((meta) => meta.visibility === 'public')
-        .sort((left, right) => left.order - right.order);
+      // documents 数组即公开文档名单：未列入的文档不请求正文，也不生成路由。
+      // 展示顺序即数组顺序，不再单独维护 order。
+      const visible = project.documents;
 
       const loaded = await Promise.all(visible.map((meta) => loadDocument(meta)));
 
@@ -469,13 +468,11 @@ export function getDataUrl(path: string): string {
   return `${resolveDataBase()}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-/** 公开项目的 slug 列表（按索引顺序）；private 与 unlisted 不进入公开列表。 */
+/** 上线项目的 slug 列表（按索引顺序）。索引即公开名单。 */
 export async function getProjectSlugs(): Promise<string[]> {
   const data = await loadSiteData();
 
-  return data.index.projects
-    .filter((item) => item.visibility === 'public')
-    .map((item) => item.slug);
+  return data.index.projects.map((item) => item.slug);
 }
 
 export async function getProject(slug: string): Promise<Project> {
@@ -498,7 +495,6 @@ export async function getProjects(): Promise<Project[]> {
   const data = await loadSiteData();
 
   return data.index.projects
-    .filter((item) => item.visibility === 'public')
     .map((item) => data.projects[item.slug])
     .filter((project): project is Project => Boolean(project));
 }

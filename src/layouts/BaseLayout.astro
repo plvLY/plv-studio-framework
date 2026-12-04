@@ -14,7 +14,19 @@ interface Props {
 
 const { title, description } = Astro.props;
 const profile = await getProfile();
-const pageTitle = title ?? profile.seo.defaultTitle;
+
+/**
+ * 页面标题统一在这里补品牌后缀。
+ *
+ * 各页面只传「不含品牌名」的标题（如「工程 — PLV Studio」里的前半段），
+ * 后缀从 profile.brand.studioName 取，避免每个页面各写一遍字面量。
+ * 标题里已经包含品牌名时不再重复追加。
+ */
+const pageTitle = title
+  ? title.includes(profile.brand.studioName)
+    ? title
+    : `${title} — ${profile.brand.studioName}`
+  : profile.seo.defaultTitle;
 const pageDescription = description ?? profile.seo.defaultDescription;
 ---
 

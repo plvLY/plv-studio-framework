@@ -5,7 +5,6 @@ import {
   dateSchema,
   deliveryFormSchema,
   docIdSchema,
-  entryLinkSchema,
   imagePathSchema,
   linkSchema,
   nonEmptyString,
@@ -16,22 +15,18 @@ import {
   slugSchema,
   stageKeySchema,
   stageStatusSchema,
-  visibilitySchema,
 } from './common';
 import { engineeringContentCategorySchema } from './engineering';
 
-/** 项目集合索引条目。 */
+/**
+ * 项目集合索引条目。
+ *
+ * 索引既是清单也是公开名单：列入的项目才会生成页面，不列入的不上线。
+ * 数据仓的原始 JSON 对外可读，所以这里不提供「保密」语义。
+ */
 const projectIndexItemSchema = z.strictObject({
-  id: nonEmptyString,
   slug: slugSchema,
-  title: nonEmptyString,
-  summary: nonEmptyString,
-  type: projectTypeSchema,
-  status: projectStatusSchema,
-  featured: z.boolean(),
-  visibility: visibilitySchema,
   order: z.number().int().min(1),
-  updatedAt: dateSchema,
 });
 
 export const projectsIndexSchema = z
@@ -40,20 +35,10 @@ export const projectsIndexSchema = z
     projects: z.array(projectIndexItemSchema),
   })
   .superRefine((index, ctx) => {
-    const ids = new Set<string>();
     const slugs = new Set<string>();
     const orders = new Set<number>();
 
     index.projects.forEach((project, position) => {
-      if (ids.has(project.id)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['projects', position, 'id'],
-          message: `项目 id 重复：${project.id}`,
-        });
-      }
-      ids.add(project.id);
-
       if (slugs.has(project.slug)) {
         ctx.addIssue({
           code: 'custom',
@@ -74,9 +59,8 @@ export const projectsIndexSchema = z
     });
   });
 
-/** 项目概览：背景、问题、方案、价值、目标用户、范围与验收标准。 */
+/** 项目概览：问题、方案、价值、目标用户、范围与验收标准。 */
 const overviewSchema = z.strictObject({
-  background: nonEmptyString,
   problem: nonEmptyString,
   solution: nonEmptyString,
   value: nonEmptyString,
@@ -120,11 +104,14 @@ const architectureSchema = z.strictObject({
   decisions: z.array(decisionSchema).default([]),
 });
 
-/** 项目阶段；数组必须恰好六段且顺序固定。 */
+/**
+ * 项目阶段；数组必须恰好六段且顺序固定。
+ *
+ * 阶段名称由框架的 STAGES 常量按 id 提供，数据里不重复写一遍。
+ */
 export const projectStageSchema = z
   .strictObject({
     id: stageKeySchema,
-    name: nonEmptyString,
     status: stageStatusSchema,
     applicable: z.boolean(),
     startedAt: nullableDateSchema,
@@ -183,12 +170,11 @@ export const projectStageSchema = z
     }
   });
 
-/** 交付信息。 */
+/** 交付信息；对外链接统一由 links[] 承载。 */
 const deliverySchema = z.strictObject({
   form: deliveryFormSchema,
   summary: nonEmptyString,
   version: z.string().min(1).optional(),
-  entries: z.array(entryLinkSchema).default([]),
 });
 
 /** 关联工程内容。 */
@@ -197,12 +183,16 @@ const engineeringRefSchema = z.strictObject({
   id: docIdSchema,
 });
 
-/** 项目文档元信息。 */
+/**
+ * 项目文档元信息。
+ *
+ * id 与正文文件名同源，展示顺序即数组顺序，不再单独维护 order。
+ * 数组本身就是公开文档名单：列入的文档会生成页面，不列入的不上线。
+ */
 const projectDocumentMetaSchema = z.strictObject({
   id: docIdSchema,
   title: nonEmptyString,
   stage: stageKeySchema,
-  order: z.number().int().min(1),
   date: dateSchema,
   summary: z.string().optional(),
   file: z
@@ -211,13 +201,11 @@ const projectDocumentMetaSchema = z.strictObject({
       /^\/projects\/[a-z0-9-]+\/documents\/[a-z0-9-]+\.md$/,
       '文档路径格式应为 /projects/{slug}/documents/{doc-id}.md',
     ),
-  visibility: visibilitySchema,
 });
 
 export const projectSchema = z
   .strictObject({
     schemaVersion: schemaVersionSchema,
-    id: nonEmptyString,
     slug: slugSchema,
     title: nonEmptyString,
     subtitle: z.string().optional(),
@@ -227,13 +215,12 @@ export const projectSchema = z
     description: nonEmptyString,
     type: projectTypeSchema,
     status: projectStatusSchema,
-    visibility: visibilitySchema,
     featured: z.boolean(),
-    order: z.number().int().min(1),
     techStack: z.array(nonEmptyString).min(1, '至少 1 项技术'),
     tags: z.array(nonEmptyString).default([]),
     owner: nonEmptyString,
-    maintainer: nonEmptyString,
+    /** 维护者；缺省时与 owner 相同，页面不重复渲染同一行。 */
+    maintainer: z.string().optional(),
     startedAt: dateSchema,
     releasedAt: nullableDateSchema,
     updatedAt: dateSchema,
@@ -290,7 +277,6 @@ export const projectSchema = z
     }
 
     const ids = new Set<string>();
-    const orders = new Set<number>();
 
     project.documents.forEach((document, index) => {
       if (ids.has(document.id)) {
@@ -302,20 +288,20 @@ export const projectSchema = z
       }
       ids.add(document.id);
 
-      if (orders.has(document.order)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['documents', index, 'order'],
-          message: `文档 order 重复：${document.order}`,
-        });
-      }
-      orders.add(document.order);
-
       if (!document.file.startsWith(`/projects/${project.slug}/documents/`)) {
         ctx.addIssue({
           code: 'custom',
           path: ['documents', index, 'file'],
           message: '文档路径必须位于当前项目的 documents 目录下',
+        });
+      }
+
+      // 文档 id 与文件名同源，避免同一篇文档有两个名字
+      if (!document.file.endsWith(`/${document.id}.md`)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['documents', index, 'file'],
+          message: `文档 id 与文件名不一致：${document.id}`,
         });
       }
     });

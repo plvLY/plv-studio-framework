@@ -33,9 +33,13 @@ const categorySchema = z.strictObject({
   featuredLimit: z.number().int().min(1).max(10).default(2),
 });
 
+/**
+ * 流程类内容的一个步骤。
+ *
+ * 只保留标题：步骤说明写在正文里，索引不再重复维护一份摘要。
+ */
 const stepSchema = z.strictObject({
   title: nonEmptyString,
-  summary: z.string().optional(),
 });
 
 /**

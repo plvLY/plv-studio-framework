@@ -3,10 +3,10 @@ import { z } from 'zod';
 /** 当前契约版本；项目模块使用 2.0，其余模块保持 1.0。 */
 export const SCHEMA_VERSION = '2.0';
 
-/** 同时接受 1.x 与 2.x，便于不同模块分批升级。 */
+/** 同时接受 1.x、2.x 与 3.x，便于不同模块分批升级。 */
 export const schemaVersionSchema = z
   .string()
-  .regex(/^[12]\.\d+$/, '仅支持 1.x 或 2.x 契约版本');
+  .regex(/^[123]\.\d+$/, '仅支持 1.x、2.x 或 3.x 契约版本');
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -131,14 +131,6 @@ export const linkSchema = z.strictObject({
   url: httpsUrlSchema,
 });
 
-/** 交付入口只要求 label + https 地址。 */
-export const entryLinkSchema = z.strictObject({
-  label: nonEmptyString,
-  url: httpsUrlSchema,
-});
-
-export const visibilitySchema = z.enum(['public', 'private', 'unlisted']);
-
 export const themeModeSchema = z.enum(['light', 'dark', 'system']);
 
 export const evidenceTypeSchema = z.enum(['case', 'doc', 'repo', 'release']);
@@ -165,6 +157,5 @@ export type ProjectType = z.infer<typeof projectTypeSchema>;
 export type DeliveryForm = z.infer<typeof deliveryFormSchema>;
 export type StageStatus = z.infer<typeof stageStatusSchema>;
 export type LinkType = z.infer<typeof linkTypeSchema>;
-export type Visibility = z.infer<typeof visibilitySchema>;
 export type ThemeMode = z.infer<typeof themeModeSchema>;
 export type ChangelogType = z.infer<typeof changelogTypeSchema>;

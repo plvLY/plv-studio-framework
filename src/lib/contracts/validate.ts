@@ -85,19 +85,12 @@ export function validateBundle(bundle: DataBundle): string[] {
     }
   });
 
-  // V-14 / V-17：精选项目存在性与数量
-  const featuredSlugs = bundle.index.projects
-    .filter((project) => project.featured)
-    .map((project) => project.slug);
+  // V-14 / V-17：精选项目数量。
+  // 精选标记只存在于 project.json（索引已瘦身为清单），这里直接看详情对象。
+  const featuredProjects = Object.values(bundle.projects).filter((project) => project.featured);
 
-  featuredSlugs.forEach((slug) => {
-    if (!bundle.projects[slug]) {
-      warnings.push(`V-14 projects/index.json: 精选项目 ${slug} 不存在，已跳过`);
-    }
-  });
-
-  if (featuredSlugs.length > 3) {
-    warnings.push('V-17 projects/index.json: 精选项目超过 3 个，仅展示前 3 个');
+  if (featuredProjects.length > 3) {
+    warnings.push('V-17 projects: 精选项目超过 3 个，仅展示前 3 个');
   }
 
   bundle.index.projects.forEach((item) => {
@@ -105,37 +98,6 @@ export function validateBundle(bundle: DataBundle): string[] {
 
     if (!project) {
       return;
-    }
-
-    // V-18：索引与详情的关键字段保持一致
-    if (project.status !== item.status) {
-      warnings.push(
-        `V-18 projects/${item.slug}/project.json: status 与索引不一致（${project.status} / ${item.status}）`,
-      );
-    }
-
-    if (project.type !== item.type) {
-      warnings.push(
-        `V-18 projects/${item.slug}/project.json: type 与索引不一致（${project.type} / ${item.type}）`,
-      );
-    }
-
-    if (project.summary !== item.summary) {
-      warnings.push(`V-18 projects/${item.slug}/project.json: summary 与索引不一致`);
-    }
-
-    if (project.updatedAt !== item.updatedAt) {
-      warnings.push(
-        `V-18 projects/${item.slug}/project.json: updatedAt 与索引不一致（${project.updatedAt} / ${item.updatedAt}）`,
-      );
-    }
-
-    if (project.featured !== item.featured) {
-      warnings.push(`V-18 projects/${item.slug}/project.json: featured 与索引不一致`);
-    }
-
-    if (project.order !== item.order) {
-      warnings.push(`V-18 projects/${item.slug}/project.json: order 与索引不一致`);
     }
 
     // V-16：已交付与运行中的项目必须有交付日期
@@ -236,6 +198,19 @@ export function validateEngineeringDocument(
 
     if (href) {
       validateEngineeringHref(href, file, '(markdown)', routes);
+    }
+  }
+
+  // ENG-05：结构要点必须能在正文里找到。
+  // highlights 是正文表格的手工副本，两处不同步会让卡片展示过期要点。
+  for (const [position, highlight] of item.highlights.entries()) {
+    if (!body.includes(highlight)) {
+      throw new DataContractError(
+        file,
+        `highlights.${position}`,
+        'ENG-05',
+        `${file} 的结构要点「${highlight}」在正文中不存在，请同步正文表格或移除该要点`,
+      );
     }
   }
 }

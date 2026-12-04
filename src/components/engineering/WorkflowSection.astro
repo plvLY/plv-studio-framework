@@ -3,8 +3,6 @@ import type { EngineeringItem } from '../../lib/contracts';
 
 interface Props {
   processes: readonly EngineeringItem[];
-  /** 首页只展示步骤，不展开说明。 */
-  compact?: boolean;
   /**
    * 首页紧凑模式：步骤收成一行编号链，不画节点与连接线。
    *
@@ -13,7 +11,7 @@ interface Props {
   dense?: boolean;
 }
 
-const { processes, compact = false, dense = false } = Astro.props;
+const { processes, dense = false } = Astro.props;
 ---
 
 <div class="workflow-grid">
@@ -39,9 +37,6 @@ const { processes, compact = false, dense = false } = Astro.props;
               </span>
               <span class="workflow__step-body">
                 <span class="workflow__step-title">{step.title}</span>
-                {!compact && !dense && step.summary && (
-                  <span class="workflow__step-summary">{step.summary}</span>
-                )}
               </span>
             </li>
           ))}
@@ -161,12 +156,6 @@ const { processes, compact = false, dense = false } = Astro.props;
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-semibold);
     line-height: 1.5;
-  }
-
-  .workflow__step-summary {
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: 1.7;
   }
 
   /* 底部入口固定在卡片底部，两张卡的链接保持同一基线 */

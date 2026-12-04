@@ -43,6 +43,13 @@ const itemSchema = z
       .string()
       .regex(/^(?:[a-z0-9-]+\/)+[a-z0-9-]+\.md$/, '内容路径应为 {category}/{file}.md'),
     status: engineeringStatusSchema,
+    /**
+     * 是否为首页精选。
+     *
+     * 精选集是首页各分区的展示口径，分类页仍展示该分类的全部内容，
+     * 两者分工由此字段保证：同一分类下既有精选也有非精选时，
+     * 首页只露精选、分类页给全量。
+     */
     featured: z.boolean().default(false),
     order: z.number().int().min(1),
     updatedAt: dateSchema,
@@ -108,6 +115,7 @@ export const engineeringIndexSchema = z
     const ids = new Set<string>();
     const paths = new Set<string>();
     const orderByCategory = new Map<string, Set<number>>();
+    const featuredByCategory = new Map<string, number>();
 
     index.items.forEach((item, position) => {
       if (ids.has(item.id)) {
@@ -140,6 +148,24 @@ export const engineeringIndexSchema = z
 
       orders.add(item.order);
       orderByCategory.set(item.category, orders);
+
+      if (item.featured) {
+        featuredByCategory.set(item.category, (featuredByCategory.get(item.category) ?? 0) + 1);
+      }
+    });
+
+    // 精选集是首页分区的唯一展示口径：某分类若一篇精选都没有，
+    // 首页会退化成全量展示，与分类页完全重合。
+    ENGINEERING_CONTENT_CATEGORIES.forEach((categoryId) => {
+      const total = index.items.filter((item) => item.category === categoryId).length;
+
+      if (total > 0 && !featuredByCategory.get(categoryId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items'],
+          message: `分类 ${categoryId} 没有任何精选内容，首页分区会退化为全量展示`,
+        });
+      }
     });
   });
 

@@ -335,8 +335,9 @@ async function loadSiteDataInternal(): Promise<SiteData> {
     ? {
         index: engineeringIndex,
         updates: [...(engineeringUpdates?.updates ?? [])].sort(
-          (left, right) =>
-            right.date.localeCompare(left.date) || right.id.localeCompare(left.id),
+          // 日期倒序；同日期保持数据文件中的先后顺序。
+          // 不能用 id 兜底排序：id 与新旧无关，会让最新一条动态排到中间去。
+          (left, right) => right.date.localeCompare(left.date),
         ),
         items: engineeringIndex.items
           .filter((item) => item.status === 'published')

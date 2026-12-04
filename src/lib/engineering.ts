@@ -17,6 +17,9 @@ export function sortByOrder(items: readonly EngineeringItem[]): EngineeringItem[
 /**
  * 优先取 featured 内容；没有精选时回退到全部内容，并限制数量。
  * 精选项之间仍按 order 升序，避免出现顺序随数据数组漂移的情况。
+ *
+ * featured 是「首页各分区的展示口径」，分类页不受此限制：
+ * 同一分类下精选与全量并存时，首页只露精选、分类页给全量。
  */
 export function selectFeatured(
   items: readonly EngineeringItem[],
@@ -26,6 +29,58 @@ export function selectFeatured(
   const source = featured.length > 0 ? featured : [...items];
 
   return sortByOrder(source).slice(0, limit);
+}
+
+/**
+ * 跨分类轮转取样：每个分类先各取一条，再回到第一个分类继续。
+ *
+ * 用于首页「工程预览」这类需要代表多个分类的场景——
+ * 直接对全量内容排序取前几条，会把结果全压在 order 最靠前的分类上，
+ * 让读者误以为整个工程模块只有那一类内容。
+ */
+export function selectAcrossCategories(
+  items: readonly EngineeringItem[],
+  categories: readonly EngineeringItem['category'][],
+  limit: number,
+): EngineeringItem[] {
+  const pools = categories.map((category) => sortByOrder(engineeringItemsOf(items, category)));
+  const picked: EngineeringItem[] = [];
+
+  for (let round = 0; picked.length < limit; round += 1) {
+    let advanced = false;
+
+    for (const pool of pools) {
+      const item = pool[round];
+
+      if (!item) {
+        continue;
+      }
+
+      advanced = true;
+      picked.push(item);
+
+      if (picked.length >= limit) {
+        break;
+      }
+    }
+
+    if (!advanced) {
+      break;
+    }
+  }
+
+  return picked;
+}
+
+/** 统计各分类的内容总数，供目录条显示规模。 */
+export function countByCategory(
+  items: readonly EngineeringItem[],
+): Record<string, number> {
+  return items.reduce<Record<string, number>>((counts, item) => {
+    counts[item.category] = (counts[item.category] ?? 0) + 1;
+
+    return counts;
+  }, {});
 }
 
 export function findEngineeringCategory(

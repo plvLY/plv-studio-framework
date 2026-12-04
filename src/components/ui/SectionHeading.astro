@@ -7,6 +7,8 @@ interface Props {
   kicker?: string;
   title: string;
   description?: string;
+  /** 右侧补充信息，例如「共 4 篇 · 精选 2 篇」。 */
+  meta?: string;
   linkHref?: string;
   linkLabel?: string;
 }
@@ -17,6 +19,7 @@ const {
   kicker,
   title,
   description,
+  meta,
   linkHref,
   linkLabel = '查看全部',
 } = Astro.props;
@@ -35,10 +38,24 @@ const linkArrow = isExternalLink ? '↗' : '→';
   </div>
 
   {
-    linkHref && (
-      <a class="section-heading__link" href={linkHref} data-external={isExternalLink ? '' : undefined}>
-        {linkLabel}<span class="section-heading__arrow" aria-hidden="true"> {linkArrow}</span>
-      </a>
+    (meta || linkHref) && (
+      <div class="section-heading__aside">
+        {meta && <p class="section-heading__meta">{meta}</p>}
+
+        {linkHref && (
+          <a
+            class="section-heading__link"
+            href={linkHref}
+            data-external={isExternalLink ? '' : undefined}
+          >
+            {linkLabel}
+            <span class="section-heading__arrow" aria-hidden="true">
+              {' '}
+              {linkArrow}
+            </span>
+          </a>
+        )}
+      </div>
     )
   }
 </header>
@@ -95,8 +112,26 @@ const linkArrow = isExternalLink ? '↗' : '→';
     line-height: var(--line-height-body);
   }
 
+  /* 右侧补充信息与链接同属一组，共用一条基线 */
+  .section-heading__aside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* 计数信息保持安静：等宽小字 + 三级文字色 */
+  .section-heading__meta {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
   .section-heading__link {
-    align-self: end;
     flex-shrink: 0;
     padding-bottom: 2px;
     border-bottom: var(--border-width) solid currentColor;
@@ -141,11 +176,11 @@ const linkArrow = isExternalLink ? '↗' : '→';
       font-size: var(--font-size-sm);
     }
 
-    .section-heading__link {
-      justify-self: start;
+    .section-heading__aside {
+      justify-content: flex-start;
     }
 
-    .section-heading[data-has-index] .section-heading__link {
+    .section-heading[data-has-index] .section-heading__aside {
       grid-column: 2;
     }
   }

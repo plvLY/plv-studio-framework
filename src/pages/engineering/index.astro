@@ -1,8 +1,8 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import { loadSiteData } from '../../lib/data-source';
-import { engineeringItemsOf, selectFeatured } from '../../lib/engineering';
-import EngineeringCategoryGrid from '../../components/engineering/EngineeringCategoryGrid.astro';
+import { countByCategory, engineeringItemsOf, selectFeatured } from '../../lib/engineering';
+import EngineeringCategoryIndex from '../../components/engineering/EngineeringCategoryIndex.astro';
 import WorkflowSection from '../../components/engineering/WorkflowSection.astro';
 import ModelCollection from '../../components/engineering/ModelCollection.astro';
 import EngineeringDocList from '../../components/engineering/EngineeringDocList.astro';
@@ -18,26 +18,58 @@ const items = engineering?.items ?? [];
 const categories = [...(engineering?.index.categories ?? [])].sort(
   (left, right) => left.order - right.order || left.id.localeCompare(right.id),
 );
-const updates = engineering?.updates.slice(0, 3) ?? [];
+const allUpdates = engineering?.updates ?? [];
+const updates = allUpdates.slice(0, 3);
 
-const processes = selectFeatured(engineeringItemsOf(items, 'workflows'), 2);
-const models = selectFeatured(engineeringItemsOf(items, 'models'), 3);
-const practices = selectFeatured(engineeringItemsOf(items, 'practices'), 4);
-const standards = selectFeatured(engineeringItemsOf(items, 'standards'), 4);
+/**
+ * 首页每个分区只展示精选内容，其余进入分类页查看。
+ * 首页负责「读到什么值得读」，分类页负责「这个分类一共有什么」。
+ */
+const FEATURED_PER_CATEGORY = 2;
+
+/** 分类 id 到页内分区锚点的映射，目录条与分区标题共用一套锚点。 */
+const SECTION_ANCHORS: Record<string, string> = {
+  workflows: 'process',
+  models: 'models',
+  practices: 'practices',
+  standards: 'standards',
+};
+
+const counts = countByCategory(items);
+
+const featuredOf = (categoryId: string) =>
+  selectFeatured(engineeringItemsOf(items, categoryId as (typeof items)[number]['category']), FEATURED_PER_CATEGORY);
+
+const processes = featuredOf('workflows');
+const models = featuredOf('models');
+const practices = featuredOf('practices');
+const standards = featuredOf('standards');
 
 const categoryNames = Object.fromEntries(
   categories.map((category) => [category.id, category.name]),
 ) as Record<string, string>;
 
-/* 页面导览锚点，顺序与下方区块一致 */
-const anchors = [
-  { id: 'system', label: '工程体系' },
-  { id: 'process', label: '工程流程' },
-  { id: 'models', label: '工程模型' },
-  { id: 'practices', label: '实践方法' },
-  { id: 'standards', label: '技术规范' },
-  { id: 'updates', label: '工程动态' },
+const categoryById = new Map(categories.map((category) => [category.id, category]));
+
+/** 目录条：四个内容分区 + 工程动态，与下方区块一一对应。 */
+const indexEntries = [
+  ...categories.map((category) => ({
+    id: SECTION_ANCHORS[category.id] ?? category.id,
+    name: category.name,
+    count: counts[category.id] ?? 0,
+    unit: '篇',
+  })),
+  {
+    id: 'updates',
+    name: '工程动态',
+    count: allUpdates.length,
+    unit: '条',
+  },
 ];
+
+/** 分区右侧的规模说明：全量与本页展示量都写清楚，避免读者以为已经看全。 */
+const countMeta = (total: number, shown: number, unit: string, keyword: string) =>
+  shown < total ? `共 ${total} ${unit} · ${keyword} ${shown} ${unit}` : `共 ${total} ${unit}`;
 
 const latestUpdate = [items.map((item) => item.updatedAt), updates.map((u) => u.date)]
   .flat()
@@ -55,17 +87,6 @@ const description = '工程流程、工程模型、实践方法与技术架构�
       title="工程体系与规范"
       description="把项目研发中的取舍沉淀成可复用的方法：流程怎么走、模型怎么定义、实践怎么做、规范怎么定。"
     >
-      <nav class="engineering-nav" slot="aside" aria-label="页面导览">
-        {
-          anchors.map((anchor, index) => (
-            <a class="engineering-nav__item" href={`#${anchor.id}`}>
-              <span class="engineering-nav__index">{String(index + 1).padStart(2, '0')}</span>
-              {anchor.label}
-            </a>
-          ))
-        }
-      </nav>
-
       <p class="engineering-facts" slot="footer">
         <span class="engineering-facts__item">
           <span class="engineering-facts__value">{categories.length}</span>
@@ -87,25 +108,21 @@ const description = '工程流程、工程模型、实践方法与技术架构�
         }
       </p>
     </PageHeader>
+
+    <EngineeringCategoryIndex entries={indexEntries} />
   </div>
 
   {
     engineering ? (
       <>
-        <section class="container engineering-section" id="system">
-          <SectionHeading
-            title="工程体系"
-            description="四个分类分别承载流程、模型、实践与规范，每一类都可以单独浏览。"
-          />
-          <EngineeringCategoryGrid categories={categories} />
-        </section>
-
         <section class="container engineering-section" id="process">
           <SectionHeading
+            kicker={categoryById.get('workflows')?.nameEn}
             title="工程流程"
             description="工作流程管日常推进，开发流程管单个项目交付。流程是检查清单，不是形式要求。"
+            meta={countMeta(counts.workflows ?? 0, processes.length, '篇', '精选')}
             linkHref="/engineering/workflows/"
-            linkLabel="查看分类"
+            linkLabel="查看全部"
           />
           {
             processes.length > 0 ? (
@@ -118,10 +135,12 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 
         <section class="container engineering-section" id="models">
           <SectionHeading
+            kicker={categoryById.get('models')?.nameEn}
             title="工程模型"
             description="把工程实践中的状态、阶段和规则抽象为可复用模型，用于统一判断与沟通。"
+            meta={countMeta(counts.models ?? 0, models.length, '篇', '精选')}
             linkHref="/engineering/models/"
-            linkLabel="全部模型"
+            linkLabel="查看全部"
           />
           {
             models.length > 0 ? (
@@ -134,10 +153,12 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 
         <section class="container engineering-section" id="practices">
           <SectionHeading
+            kicker={categoryById.get('practices')?.nameEn}
             title="实践方法"
             description="围绕需求、Agent 协作、质量验证和问题排查，沉淀可以重复执行的方法。"
+            meta={countMeta(counts.practices ?? 0, practices.length, '篇', '精选')}
             linkHref="/engineering/practices/"
-            linkLabel="全部实践"
+            linkLabel="查看全部"
           />
           {
             practices.length > 0 ? (
@@ -150,10 +171,12 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 
         <section class="container engineering-section" id="standards">
           <SectionHeading
+            kicker={categoryById.get('standards')?.nameEn}
             title="技术架构与规范"
             description="统一系统边界、数据契约、接口约定与工程工具，减少重复决策和隐式约定。"
+            meta={countMeta(counts.standards ?? 0, standards.length, '篇', '精选')}
             linkHref="/engineering/standards/"
-            linkLabel="全部规范"
+            linkLabel="查看全部"
           />
           {
             standards.length > 0 ? (
@@ -166,10 +189,12 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 
         <section class="container engineering-section" id="updates">
           <SectionHeading
+            kicker="ENGINEERING UPDATES"
             title="工程动态"
             description="记录通用方法、模型和规范的变化，与具体项目的开发日志分开维护。"
+            meta={countMeta(allUpdates.length, updates.length, '条', '最新')}
             linkHref="/engineering/updates/"
-            linkLabel="全部动态"
+            linkLabel="查看全部"
           />
           {
             updates.length > 0 ? (
@@ -196,41 +221,6 @@ const description = '工程流程、工程模型、实践方法与技术架构�
 <style>
   .engineering-intro {
     padding-block: var(--space-10) 0;
-  }
-
-  /* 锚点导航：克制的胶囊按钮，编号等宽、标签常规 */
-  .engineering-nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .engineering-nav__item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    text-decoration: none;
-    transition:
-      border-color var(--transition-fast),
-      background-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  .engineering-nav__item:hover {
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-  }
-
-  .engineering-nav__index {
-    color: var(--color-text-tertiary);
-    font-family: var(--font-family-mono);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
   }
 
   /* 统计条：数字等宽加重，标签弱化 */
@@ -282,11 +272,6 @@ const description = '工程流程、工程模型、实践方法与技术架构�
   @media (max-width: 47.999rem) {
     .engineering-intro {
       padding-block: var(--space-8) 0;
-    }
-
-    .engineering-nav__item {
-      padding: 4px 8px;
-      font-size: var(--font-size-xs);
     }
   }
 </style>

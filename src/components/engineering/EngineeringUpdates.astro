@@ -10,19 +10,37 @@ interface Props {
 }
 
 const { updates, categoryNames, showAllLink = false } = Astro.props;
+
+/**
+ * 连续同分类的条目只显示一次分类标签。
+ *
+ * 动态条目按时间排列，同一批改动通常属于同一分类，逐条重复分类名
+ * 会让「工程流程」这类词在页面上高频出现。用 visibility 隐藏而非移除，
+ * 保留占位以保证各条目的标题仍在同一基线上。
+ */
+const categoryVisible = updates.map(
+  (update, index) => index === 0 || updates[index - 1].category !== update.category,
+);
 ---
 
 <div class="engineering-updates">
   <ol class="engineering-updates__list">
     {
-      updates.map((update) => (
+      updates.map((update, index) => (
         <li class="engineering-update">
           <time class="engineering-update__date" datetime={update.date}>
             {update.date}
           </time>
 
           <div class="engineering-update__body">
-            <p class="engineering-update__category">{categoryNames[update.category] ?? update.category}</p>
+            <p
+              class:list={[
+                'engineering-update__category',
+                { 'engineering-update__category--hidden': !categoryVisible[index] },
+              ]}
+            >
+              {categoryNames[update.category] ?? update.category}
+            </p>
 
             {update.href ? (
               <a class="engineering-update__title" href={update.href}>
@@ -89,6 +107,11 @@ const { updates, categoryNames, showAllLink = false } = Astro.props;
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
     letter-spacing: 0.04em;
+  }
+
+  /* 连续同分类时保留占位但不显示，标题基线才不会错位 */
+  .engineering-update__category--hidden {
+    visibility: hidden;
   }
 
   /* 标题与内容列表使用同一套排版，保证模块内「文档标题」观感一致 */

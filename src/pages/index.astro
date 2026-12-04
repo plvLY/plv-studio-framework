@@ -2,7 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
 import { deriveFeatured, deriveProjectStats, deriveProjectUpdates } from '../lib/derive';
-import { selectFeatured } from '../lib/engineering';
+import { selectAcrossCategories } from '../lib/engineering';
+import { ENGINEERING_CONTENT_CATEGORIES } from '../lib/contracts';
 import Hero from '../components/project/Hero.astro';
 import StudioOverview from '../components/project/StudioOverview.astro';
 import FeaturedCard from '../components/project/FeaturedCard.astro';
@@ -32,7 +33,16 @@ const featured = deriveFeatured(projects).slice(0, FEATURED_PROJECT_LIMIT);
 const featuredVariant = featured.length === 1 ? 'archive' : 'tile';
 const featuredLayout =
   featured.length === 1 ? 'archive' : featured.length === 2 ? 'duo' : 'tile';
-const engineeringHighlights = selectFeatured(engineeringItems, ENGINEERING_HIGHLIGHT_LIMIT);
+/**
+ * 工程预览跨分类取样：每个分类先各取一条。
+ * 若直接按全局排序取前几条，结果会全落在 order 最靠前的分类上，
+ * 让访客以为工程模块只有流程一类内容。
+ */
+const engineeringHighlights = selectAcrossCategories(
+  engineeringItems,
+  ENGINEERING_CONTENT_CATEGORIES,
+  ENGINEERING_HIGHLIGHT_LIMIT,
+);
 
 const categoryNameOf = (id: string) =>
   engineeringCategories.find((category) => category.id === id)?.name ?? id;

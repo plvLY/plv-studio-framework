@@ -172,6 +172,148 @@ function validateEngineeringHref(
   }
 }
 
+/**
+ * 站点专名：出现在工程正文中时，必须落在标题含「示例」的小节内。
+ *
+ * 工程模块的定位是「可复用的方法」而不是本站自述。
+ * 示例本身当然要具体——读者需要知道这不是抽象描述——但它必须被明确标记为示例。
+ */
+const SITE_BRAND_NAMES = ['PLV Studio', 'PLV Site Monitor'] as const;
+
+/** 本站数据契约的字段名与枚举值，不应出现在通用方法正文里。 */
+const SITE_CONTRACT_TOKENS = [
+  'not_applicable',
+  'featuredLimit',
+  'schemaVersion',
+  'engineeringRefs',
+  'applicable',
+  'published',
+  'draft',
+  'archived',
+  'featured',
+  'changes',
+] as const;
+
+/**
+ * 取舍标记块。
+ *
+ * 取舍内容写成挂在具体决策旁的引用块（`> **取舍**：……`），
+ * 而不是集中放在文末——取舍紧贴它解释的那个决策，读者才看得出「这一点放弃了什么」。
+ */
+const TRADEOFF_BLOCK_PATTERN = />\s*\*\*取舍\*\*[：:](.+?)(?=\n\n|\n(?![ >\-*])|$)/gs;
+
+/**
+ * 取舍说明里表达「代价 / 放弃了什么」的措辞。
+ *
+ * 只收明确指向代价的词：
+ * 「无法」「不再」这类词也常出现在问题描述里（问题无法复现），
+ * 收进来会让没写代价的取舍块蒙混过关。
+ */
+const TRADEOFF_COST_PATTERN =
+  /代价|成本|放弃|换不|不划算|不值得|局限|有代价|牺牲|换来的|多花|要付出|拖慢|变慢|占用|麻烦|受限|限制在|不如|反而/;
+
+/** 把正文按标题切成小节，用于定位某个词属于哪一节。 */
+function splitSections(body: string): { heading: string; content: string }[] {
+  const sections: { heading: string; content: string }[] = [];
+  const pattern = /^#{2,4}\s+(.+?)\s*$/gm;
+  const matches = [...body.matchAll(pattern)];
+
+  if (matches.length === 0) {
+    return [{ heading: '', content: body }];
+  }
+
+  // 首个标题之前的内容归入导语小节（heading 为空）。
+  sections.push({ heading: '', content: body.slice(0, matches[0].index ?? 0) });
+
+  matches.forEach((match, position) => {
+    const start = match.index ?? 0;
+    const end = matches[position + 1]?.index ?? body.length;
+    sections.push({ heading: match[1] ?? '', content: body.slice(start, end) });
+  });
+
+  return sections;
+}
+
+/**
+ * 校验工程正文的通用性：
+ *
+ * - ENG-06：站点专名必须落在「示例」小节内，导语中出现直接报错
+ * - ENG-07：本站数据契约的字段名与枚举值不得出现在方法正文里
+ * - ENG-08：每篇至少一个取舍小节，且其中写明放弃了什么
+ */
+function validateEngineeringGenerality(file: string, body: string): void {
+  const sections = splitSections(body);
+
+  // ENG-06：站点专名只能出现在标题含「示例」的小节。
+  for (const section of sections) {
+    const mentions = SITE_BRAND_NAMES.filter((name) => section.content.includes(name));
+
+    if (mentions.length === 0) {
+      continue;
+    }
+
+    if (section.heading === '') {
+      throw new DataContractError(
+        file,
+        '(导语)',
+        'ENG-06',
+        `${file} 的导语出现站点专名「${mentions.join('、')}」；工程内容应是通用方法，本站实例请放进标题含「示例」的小节`,
+      );
+    }
+
+    if (!section.heading.includes('示例')) {
+      throw new DataContractError(
+        file,
+        section.heading,
+        'ENG-06',
+        `${file} 的「${section.heading}」小节出现站点专名「${mentions.join('、')}」；本站实例请把该小节标题改为含「示例」二字`,
+      );
+    }
+  }
+
+  // ENG-07：本站数据契约的字段名与枚举值不属于通用方法。
+  for (const section of sections) {
+    // 示例小节允许出现本站细节——它的作用就是展示具体做法。
+    if (section.heading.includes('示例')) {
+      continue;
+    }
+
+    const hits = SITE_CONTRACT_TOKENS.filter((token) =>
+      new RegExp(`\\b${token}\\b`).test(section.content),
+    );
+
+    if (hits.length > 0) {
+      throw new DataContractError(
+        file,
+        section.heading || '(导语)',
+        'ENG-07',
+        `${file} 出现本站数据契约的字段或枚举「${hits.join('、')}」；方法正文只讲通用做法，本站契约请放到项目模块`,
+      );
+    }
+  }
+
+  // ENG-08：必须有取舍说明，且写明放弃了什么。
+  const tradeoffs = [...body.matchAll(TRADEOFF_BLOCK_PATTERN)].map((match) => match[1] ?? '');
+
+  if (tradeoffs.length === 0) {
+    throw new DataContractError(
+      file,
+      '(结构)',
+      'ENG-08',
+      `${file} 缺少取舍说明；请在关键决策旁加一个「> **取舍**：……」引用块，写明为什么这样选、放弃了什么`,
+    );
+  }
+
+  if (!tradeoffs.some((block) => TRADEOFF_COST_PATTERN.test(block))) {
+    throw new DataContractError(
+      file,
+      '(取舍)',
+      'ENG-08',
+      `${file} 的取舍说明没有写明代价或放弃了什么；只写「为什么这样选」不够，还要写清楚这样选放弃了什么`,
+    );
+  }
+}
+
 /** 校验已发布工程正文的标题与站内工程链接。 */
 export function validateEngineeringDocument(
   index: EngineeringIndex,
@@ -213,4 +355,7 @@ export function validateEngineeringDocument(
       );
     }
   }
+
+  // ENG-06 / ENG-07 / ENG-08：通用性约束。
+  validateEngineeringGenerality(file, body);
 }

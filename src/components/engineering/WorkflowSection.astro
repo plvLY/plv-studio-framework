@@ -14,7 +14,7 @@ interface Props {
 const { processes, dense = false } = Astro.props;
 ---
 
-<div class="workflow-grid">
+<div class:list={['workflow-grid', { 'workflow-grid--single': processes.length === 1 }]}>
   {
     processes.map((process) => (
       <section
@@ -57,6 +57,11 @@ const { processes, dense = false } = Astro.props;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-6);
+  }
+
+  /* 只有一篇时占满整行：固定两列会让右半栏空着 */
+  .workflow-grid--single {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .workflow {

@@ -113,17 +113,18 @@ export const projectStageSchema = z
   .strictObject({
     id: stageKeySchema,
     status: stageStatusSchema,
-    applicable: z.boolean(),
+    /** 仅 skipped 阶段需要说明跳过原因；not_applicable 由判断得出，不必写原因。 */
+    skipReason: z.string().optional(),
     startedAt: nullableDateSchema,
     completedAt: nullableDateSchema,
     summary: z.string().default(''),
   })
   .superRefine((stage, ctx) => {
-    if (!stage.applicable && stage.status !== 'skipped' && stage.status !== 'not_applicable') {
+    if (stage.status === 'skipped' && !stage.skipReason) {
       ctx.addIssue({
         code: 'custom',
-        path: ['status'],
-        message: 'applicable 为 false 时状态只能是 skipped 或 not_applicable',
+        path: ['skipReason'],
+        message: 'skipped 阶段必须写明 skipReason',
       });
     }
 
@@ -183,6 +184,12 @@ const engineeringRefSchema = z.strictObject({
   id: docIdSchema,
 });
 
+/** 项目文档 Markdown 的单条变更记录；note 由作者手写。 */
+export const documentChangeSchema = z.strictObject({
+  date: dateSchema,
+  note: nonEmptyString,
+});
+
 /**
  * 项目文档元信息。
  *
@@ -201,6 +208,10 @@ const projectDocumentMetaSchema = z.strictObject({
       /^\/projects\/[a-z0-9-]+\/documents\/[a-z0-9-]+\.md$/,
       '文档路径格式应为 /projects/{slug}/documents/{doc-id}.md',
     ),
+  /** 文档展示顺序；缺省为 0，由数据层按 frontmatter 或文件名补全。 */
+  order: z.number().int().min(0).optional(),
+  /** 文档变更记录；来自正文 frontmatter 的 changes。 */
+  changes: z.array(documentChangeSchema).optional(),
 });
 
 export const projectSchema = z
@@ -342,3 +353,118 @@ export type DocumentMeta = ProjectDocumentMeta;
 export type Diagram = z.infer<typeof diagramSchema>;
 export type ProjectChangelog = z.infer<typeof projectChangelogSchema>;
 export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Markdown 事实源契约                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 项目清单 `projects/index.md` 的 frontmatter。
+ *
+ * 清单文件只声明契约版本；具体项目由正文表格列出，表格解析在数据层完成。
+ */
+export const projectsIndexMdSchema = z.strictObject({
+  schemaVersion: schemaVersionSchema,
+});
+export type ProjectsIndexMd = z.infer<typeof projectsIndexMdSchema>;
+
+/**
+ * 项目文档 `projects/{slug}/documents/{id}.md` 的 frontmatter。
+ *
+ * `stage` 是唯一必填语义字段；date / summary / changes 可按模板省略，
+ * 数据层会按约定补出缺省值。
+ */
+export const documentMdSchema = z.strictObject({
+  stage: stageKeySchema,
+  date: dateSchema.optional(),
+  order: z.number().int().min(1).optional(),
+  summary: z.string().optional(),
+  changes: z.array(documentChangeSchema).min(1, '至少一条变更记录').optional(),
+});
+export type DocumentMd = z.infer<typeof documentMdSchema>;
+export type DocumentChange = z.infer<typeof documentChangeSchema>;
+
+/** 项目事实 Markdown 中的动态条目；不含 id，由数据层按日期与序号生成。 */
+export const projectChangelogMdEntrySchema = z.strictObject({
+  date: dateSchema,
+  title: nonEmptyString,
+  type: changelogTypeSchema,
+  note: nonEmptyString,
+  version: z.string().min(1).optional(),
+});
+
+/**
+ * 项目事实 `projects/{slug}/index.md` 的 frontmatter。
+ *
+ * 只保留作者必须手写的机器字段：类型、日期、封面、阶段与名单。
+ * 其余字段由数据层派生：
+ * - slug 取目录名，title 取正文 h1，schemaVersion 用当前常量；
+ * - status 从六段生命周期推导，作者不写；archived 是管理属性，缺省 false；
+ * - overview / features / architecture / delivery 由正文承载，页面直接渲染正文；
+ * - subtitle / code / maintainer / tags / preview / coverAlt 均可省略。
+ *
+ * 这样 frontmatter 不再重复正文内容，作者只写一处。
+ */
+export const projectMdSchema = z
+  .strictObject({
+    type: projectTypeSchema,
+    /** 归档标记：管理属性，与生命周期分离；缺省 false。 */
+    archived: z.boolean().default(false),
+    featured: z.boolean(),
+    techStack: z.array(nonEmptyString).min(1, '至少 1 项技术'),
+    summary: nonEmptyString,
+    owner: nonEmptyString,
+    startedAt: dateSchema,
+    releasedAt: nullableDateSchema,
+    cover: imagePathSchema,
+    stages: z.array(projectStageSchema).length(6, '阶段必须恰好 6 段'),
+    links: z.array(linkSchema).default([]),
+    engineeringRefs: z.array(engineeringRefSchema).default([]),
+    documents: z.array(docIdSchema).default([]),
+    changelog: z.array(projectChangelogMdEntrySchema).default([]),
+  })
+  .superRefine((project, ctx) => {
+    if (project.releasedAt && project.releasedAt < project.startedAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['releasedAt'],
+        message: 'releasedAt 不能早于 startedAt',
+      });
+    }
+
+    project.stages.forEach((stage, index) => {
+      if (stage.id !== STAGE_KEYS[index]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['stages', index, 'id'],
+          message: `第 ${index + 1} 段的 id 应为 ${STAGE_KEYS[index]}`,
+        });
+      }
+    });
+
+    const inProgressCount = project.stages.filter(
+      (stage) => stage.status === 'in_progress',
+    ).length;
+
+    if (inProgressCount > 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stages'],
+        message: 'in_progress 阶段至多一个',
+      });
+    }
+
+    const docIds = new Set<string>();
+    project.documents.forEach((id, index) => {
+      if (docIds.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['documents', index],
+          message: `文档 id 重复：${id}`,
+        });
+      }
+      docIds.add(id);
+    });
+  });
+export type ProjectMd = z.infer<typeof projectMdSchema>;
+export type ProjectChangelogMdEntry = z.infer<typeof projectChangelogMdEntrySchema>;

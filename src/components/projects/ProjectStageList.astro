@@ -1,0 +1,147 @@
+---
+import { STAGE_STATUS_LABELS, stageNameOf } from '../../lib/constants';
+import type { ProjectStage } from '../../lib/contracts';
+
+interface Props {
+  stages: readonly ProjectStage[];
+  /** 完成态用紧凑版：隐藏序号与已完成的标签，只留名称、说明与日期。 */
+  compact?: boolean;
+}
+
+const { stages, compact = false } = Astro.props;
+
+/** 紧凑版仍保留跳过/不适用的标签，否则这两类阶段会被误读为已完成。 */
+const showStatus = (status: ProjectStage['status']): boolean =>
+  !compact || status === 'skipped' || status === 'not_applicable';
+---
+
+<ol class:list={['stage-list', { 'stage-list--compact': compact }]}>
+  {
+    stages.map((stage, index) => (
+      <li
+        class="stage-list__item"
+        data-status={stage.status}
+        aria-current={stage.status === 'in_progress' ? 'step' : undefined}
+      >
+        {!compact && (
+          <span class="stage-list__index">{String(index + 1).padStart(2, '0')}</span>
+        )}
+        <div class="stage-list__body">
+          <div class="stage-list__heading">
+            <h3 class="stage-list__name">{stageNameOf(stage.id)}</h3>
+            {showStatus(stage.status) && (
+              <span class="stage-list__status">{STAGE_STATUS_LABELS[stage.status]}</span>
+            )}
+          </div>
+          {stage.summary && <p class="stage-list__summary">{stage.summary}</p>}
+          <p class="stage-list__meta">
+            {stage.startedAt && <span>开始 {stage.startedAt}</span>}
+            {stage.completedAt && <span>完成 {stage.completedAt}</span>}
+            {stage.skipReason && <span>跳过原因：{stage.skipReason}</span>}
+          </p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .stage-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stage-list__item {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .stage-list__item:first-child {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .stage-list__index {
+    padding-top: 3px;
+    color: var(--color-gray-500);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .stage-list__item[data-status='completed'] .stage-list__index {
+    color: var(--color-success);
+  }
+
+  .stage-list__item[aria-current='step'] .stage-list__index {
+    color: var(--color-brand);
+  }
+
+  .stage-list__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .stage-list__name {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .stage-list__status {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  .stage-list__item[data-status='completed'] .stage-list__status {
+    color: var(--color-success);
+  }
+
+  .stage-list__item[aria-current='step'] .stage-list__status {
+    color: var(--color-brand);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .stage-list__summary {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+  }
+
+  .stage-list__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  /* 完成态：阶段全为历史记录，收起序号与状态，只保留可追溯的说明与日期。 */
+  .stage-list--compact .stage-list__item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3) 0;
+  }
+
+  .stage-list--compact .stage-list__name {
+    font-size: var(--font-size-sm);
+  }
+
+  .stage-list--compact .stage-list__summary {
+    margin-top: 0;
+    font-size: var(--font-size-xs);
+  }
+
+  .stage-list--compact .stage-list__meta {
+    margin-top: 0;
+  }
+</style>

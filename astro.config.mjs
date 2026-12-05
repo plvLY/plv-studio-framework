@@ -64,16 +64,6 @@ export default defineConfig({
     remotePatterns: resolveRemotePatterns(),
   },
   integrations: [dataEnvironmentGuard],
-  // 项目文档改用语义化文件名后的旧路径重定向，避免已发布链接失效。
-  redirects: {
-    '/projects/plv-studio/docs/doc-01/': '/projects/plv-studio/docs/product-plan/',
-    '/projects/plv-studio/docs/doc-02/': '/projects/plv-studio/docs/requirements/',
-    '/projects/plv-studio/docs/doc-03/': '/projects/plv-studio/docs/product-design/',
-    '/projects/plv-studio/docs/doc-04/': '/projects/plv-studio/docs/system-architecture/',
-    '/projects/plv-site-monitor/docs/doc-02/': '/projects/plv-site-monitor/docs/product-requirements/',
-    '/projects/plv-site-monitor/docs/doc-04/': '/projects/plv-site-monitor/docs/system-architecture/',
-    '/projects/plv-site-monitor/docs/doc-05/': '/projects/plv-site-monitor/docs/implementation/',
-  },
   vite: {
     plugins: [tailwindcss()],
   },

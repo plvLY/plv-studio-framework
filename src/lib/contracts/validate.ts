@@ -39,14 +39,14 @@ export function validateBundle(bundle: DataBundle): string[] {
     });
   }
 
-  // V-04：索引与 project.json 双向一一对应
+  // V-04：清单与项目事实双向一一对应（两者都由 md 派生）
   indexSlugs.forEach((slug) => {
     if (!bundle.projects[slug]) {
       throw new DataContractError(
-        'projects/index.json',
+        'projects/index.md',
         `projects.${slug}`,
         'V-04',
-        `项目 ${slug} 缺少 projects/${slug}/project.json`,
+        `项目 ${slug} 缺少 projects/${slug}/index.md`,
       );
     }
   });
@@ -56,19 +56,19 @@ export function validateBundle(bundle: DataBundle): string[] {
 
     if (!indexSlugs.includes(slug)) {
       throw new DataContractError(
-        'projects/index.json',
+        'projects/index.md',
         'projects',
         'V-04',
-        `projects/${slug}/project.json 未登记在 projects/index.json`,
+        `projects/${slug}/index.md 未登记在 projects/index.md`,
       );
     }
 
     if (!project || project.slug !== slug) {
       throw new DataContractError(
-        `projects/${slug}/project.json`,
+        `projects/${slug}/index.md`,
         'slug',
         'V-03',
-        `projects/${slug}/project.json 的 slug 必须与目录名一致`,
+        `projects/${slug}/index.md 的 slug 必须与目录名一致`,
       );
     }
   });
@@ -77,16 +77,16 @@ export function validateBundle(bundle: DataBundle): string[] {
   Object.keys(bundle.changelogs).forEach((slug) => {
     if (!indexSlugs.includes(slug)) {
       throw new DataContractError(
-        'projects/index.json',
+        'projects/index.md',
         `projects.${slug}`,
         'V-05',
-        `项目动态 ${slug} 不在 projects/index.json 中`,
+        `项目动态 ${slug} 不在 projects/index.md 中`,
       );
     }
   });
 
   // V-14 / V-17：精选项目数量。
-  // 精选标记只存在于 project.json（索引已瘦身为清单），这里直接看详情对象。
+  // 精选标记只存在于项目事实（清单已瘦身为名单），这里直接看详情对象。
   const featuredProjects = Object.values(bundle.projects).filter((project) => project.featured);
 
   if (featuredProjects.length > 3) {
@@ -100,10 +100,11 @@ export function validateBundle(bundle: DataBundle): string[] {
       return;
     }
 
-    // V-16：已交付与运行中的项目必须有交付日期
-    if ((project.status === 'delivered' || project.status === 'running') && !project.releasedAt) {
+    // V-16：派生状态为交付类时必须写实际交付日期
+    const deliveryStates = ['delivered', 'operating', 'iterating'];
+    if (deliveryStates.includes(project.status) && !project.releasedAt) {
       warnings.push(
-        `V-16 projects/${item.slug}/project.json: status=${project.status} 但 releasedAt 为 null`,
+        `V-16 projects/${item.slug}/index.md: 派生状态=${project.status} 但 releasedAt 为 null`,
       );
     }
 
@@ -111,7 +112,7 @@ export function validateBundle(bundle: DataBundle): string[] {
     project.stages.forEach((stage) => {
       if (stage.status === 'in_progress' && stage.summary.trim() === '') {
         warnings.push(
-          `V-15 projects/${item.slug}/project.json: 阶段 ${stage.id} 已开始但 summary 为空`,
+          `V-15 projects/${item.slug}/index.md: 阶段 ${stage.id} 已开始但 summary 为空`,
         );
       }
     });
@@ -126,7 +127,7 @@ export function validateBundle(bundle: DataBundle): string[] {
 
         if (!exists) {
           throw new DataContractError(
-            `projects/${item.slug}/project.json`,
+            `projects/${item.slug}/index.md`,
             `engineeringRefs.${position}`,
             'V-19',
             `关联工程 ${ref.category}/${ref.id} 不存在或不是 published 状态`,

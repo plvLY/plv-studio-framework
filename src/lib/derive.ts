@@ -6,6 +6,7 @@ import type {
   StageKey,
 } from './contracts';
 import { stageNameOf } from './constants';
+import { isApplicablePhase } from './project-status';
 
 /** 按项目 slug 索引的公开文档元信息。 */
 export type DocumentsBySlug = Record<string, readonly DocumentMeta[]>;
@@ -15,9 +16,7 @@ export type DocumentsBySlug = Record<string, readonly DocumentMeta[]>;
  * skipped 与 not_applicable 不计入适用阶段；只有 completed 计入已完成。
  */
 export function calcStageProgress(project: Project): number {
-  const applicable = project.stages.filter(
-    (stage) => stage.applicable && stage.status !== 'skipped' && stage.status !== 'not_applicable',
-  );
+  const applicable = project.stages.filter(isApplicablePhase);
 
   if (applicable.length === 0) {
     return 0;
@@ -39,9 +38,7 @@ export interface StageProgressInfo {
 
 /** 阶段进度的结构化口径，供进度条与说明文案共用。 */
 export function stageProgressOf(project: Project): StageProgressInfo {
-  const applicable = project.stages.filter(
-    (stage) => stage.applicable && stage.status !== 'skipped' && stage.status !== 'not_applicable',
-  );
+  const applicable = project.stages.filter(isApplicablePhase);
 
   const completed = applicable.filter((stage) => stage.status === 'completed').length;
 
@@ -71,9 +68,8 @@ export function deriveCurrentStage(project: Project): CurrentStage | null {
     };
   }
 
-  const pending = project.stages.find(
-    (stage) => stage.status === 'pending' || stage.status === 'skipped',
-  );
+  // 跳过与不适用阶段不作为当前阶段（与生命周期模型一致）。
+  const pending = project.stages.find((stage) => stage.status === 'pending');
 
   if (pending) {
     return {
@@ -144,9 +140,9 @@ export function deriveJourney(
 export interface ProjectStats {
   /** 项目总数：纳入正式项目管理的公开项目数量。 */
   total: number;
-  /** 开发中：developing 与 validating。 */
+  /** 开发中：developing 与 verifying。 */
   developing: number;
-  /** 已交付：delivered、running 与 iterating（已完成约定开发与交付内容）。 */
+  /** 已交付：delivered、operating 与 iterating（已完成约定开发与交付内容）。 */
   delivered: number;
   /** 持续迭代：iterating（已交付后仍在维护或更新）。 */
   iterating: number;
@@ -175,14 +171,14 @@ export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
 
     stats.total += 1;
 
-    if (project.status === 'developing' || project.status === 'validating') {
+    if (project.status === 'developing' || project.status === 'verifying') {
       stats.developing += 1;
       return;
     }
 
     if (
       project.status === 'delivered' ||
-      project.status === 'running' ||
+      project.status === 'operating' ||
       project.status === 'iterating'
     ) {
       stats.delivered += 1;
@@ -205,7 +201,7 @@ export function filterGroupsOf(status: Project['status']): ProjectFilterGroup[] 
     return ['archived'];
   }
 
-  if (status === 'developing' || status === 'validating') {
+  if (status === 'developing' || status === 'verifying') {
     return ['developing'];
   }
 
@@ -221,7 +217,7 @@ export interface ActiveProject {
   journey: Journey;
 }
 
-/** 当前开发项目：developing 与 validating，按最近更新时间倒序。 */
+/** 当前开发项目：developing 与 verifying，按最近更新时间倒序。 */
 export function deriveActiveProjects(
   projects: readonly Project[],
   changelogs: Record<string, ProjectChangelog> = {},
@@ -229,7 +225,7 @@ export function deriveActiveProjects(
 ): ActiveProject[] {
   return projects
     .filter(
-      (project) => project.status === 'developing' || project.status === 'validating',
+      (project) => project.status === 'developing' || project.status === 'verifying',
     )
     .map((project) => ({
       project,

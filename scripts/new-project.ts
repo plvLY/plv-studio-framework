@@ -1,5 +1,8 @@
 /**
- * 新增项目脚手架：在数据仓库生成一个合规的项目骨架。
+ * 新增项目脚手架：在数据仓库生成一个 Markdown 项目骨架。
+ *
+ * 只做两件事：写 projects/{slug}/index.md（按项目事实字段契约）与 documents/ 空目录，
+ * 并在 projects/index.md 的表格里登记一行。不生成任何 JSON——项目级 JSON 已废弃。
  *
  * 用法：
  *   npm run new:project -- <slug> --title "项目名称" [--type web] [--summary "一句话简介"]
@@ -79,95 +82,112 @@ function parseArgs(argv: string[]): Options | null {
   };
 }
 
+/** YAML 双引号字符串：避免标题或摘要里的冒号、引号破坏 frontmatter。 */
+function yamlString(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/** 按精简的项目事实字段契约生成 index.md；正文自由组织，阶段固定六段且均为 pending。 */
+function buildProjectMarkdown(options: Options, today: string): string {
+  const stages = STAGE_IDS.map(
+    (id) => `  - id: ${id}
+    status: pending
+    startedAt: null
+    completedAt: null
+    summary: ""`,
+  ).join('\n');
+
+  return `---
+summary: ${yamlString(options.summary)}
+type: ${options.type}
+archived: false
+featured: false
+techStack:
+  - ${yamlString('（待填写：至少一项技术）')}
+owner: ${yamlString('（待填写）')}
+startedAt: ${today}
+releasedAt: null
+cover: /images/projects/${options.slug}/cover.png
+stages:
+${stages}
+links: []
+engineeringRefs: []
+documents: []
+changelog: []
+---
+# ${options.title}
+
+${options.summary}
+
+## 概览
+
+（待填写：解决了什么问题、用什么方式解决、对谁有什么用、包含什么不包含什么）
+
+## 核心功能
+
+- （待填写：核心功能，一句话说明）
+
+## 架构决策
+
+（待填写：架构说明与关键取舍，可放 Mermaid 代码块画图）
+`;
+}
+
+/** 在 projects/index.md 的表格末尾追加一行；表格即上线名单。 */
+function appendToProjectList(indexFile: string, slug: string, title: string): void {
+  const raw = readFileSync(indexFile, 'utf8');
+  const lines = raw.split('\n');
+
+  let order = 1;
+  let insertAt = -1;
+
+  lines.forEach((line, position) => {
+    if (/^\|\s*\d+\s*\|/.test(line)) {
+      insertAt = position + 1;
+      order += 1;
+    }
+  });
+
+  if (insertAt < 0) {
+    const separator = lines.findIndex((line) => /^\|\s*:?-+/.test(line));
+    insertAt = separator >= 0 ? separator + 1 : lines.length;
+  }
+
+  lines.splice(insertAt, 0, `| ${order} | \`${slug}\` | ${title} |`);
+  writeFileSync(indexFile, lines.join('\n'), 'utf8');
+}
+
 const options = parseArgs(process.argv.slice(2));
 
 if (!options) {
   process.exitCode = 1;
 } else {
   const projectDir = join(DATA_REPO, 'projects', options.slug);
-  const projectFile = join(projectDir, 'project.json');
-  const changelogFile = join(projectDir, 'changelog.json');
-  const indexFile = join(DATA_REPO, 'projects', 'index.json');
+  const projectFile = join(projectDir, 'index.md');
+  const indexFile = join(DATA_REPO, 'projects', 'index.md');
 
-  if (existsSync(projectFile)) {
+  if (!existsSync(indexFile)) {
+    console.error(`找不到项目清单：${indexFile}`);
+    process.exitCode = 1;
+  } else if (existsSync(projectFile)) {
     console.error(`项目已存在，未做任何修改：${projectFile}`);
     process.exitCode = 1;
   } else {
     const today = new Date().toISOString().slice(0, 10);
 
-    const project = {
-      schemaVersion: '2.0',
-      slug: options.slug,
-      title: options.title,
-      summary: options.summary,
-      description: '（待填写：项目说明，页面详情与 SEO 描述会用到）',
-      type: options.type,
-      status: 'planning',
-      featured: false,
-      techStack: ['（待填写：至少一项技术）'],
-      tags: [],
-      owner: '（待填写）',
-      startedAt: today,
-      releasedAt: null,
-      updatedAt: today,
-      cover: `/images/projects/${options.slug}/cover.png`,
-      coverAlt: `（待填写：${options.title} 封面描述）`,
-      overview: {
-        problem: '（待填写：解决的问题）',
-        solution: '（待填写：解决方案）',
-        value: '（待填写：核心价值）',
-        audience: '（待填写：目标用户）',
-        scope: '（待填写：项目范围）',
-        goals: ['（待填写：至少一条项目目标）'],
-        acceptance: ['（待填写：至少一条验收标准）'],
-      },
-      features: [{ title: '（待填写：核心功能）', summary: '（待填写：功能说明）' }],
-      architecture: {
-        summary: '（待填写：架构说明）',
-        diagram: {
-          kind: 'mermaid',
-          source: 'flowchart LR\n  A[入口] --> B[处理] --> C[输出]',
-        },
-        decisions: [{ title: '（待填写：决策）', choice: '（待填写）', reason: '（待填写）' }],
-      },
-      stages: STAGE_IDS.map((id) => ({
-        id,
-        status: 'pending',
-        applicable: true,
-        startedAt: null,
-        completedAt: null,
-        summary: '',
-      })),
-      delivery: {
-        form: 'other',
-        summary: '（待填写：交付说明）',
-      },
-      links: [],
-      engineeringRefs: [],
-      documents: [],
-    };
-
     mkdirSync(join(projectDir, 'documents'), { recursive: true });
-    writeFileSync(projectFile, `${JSON.stringify(project, null, 2)}\n`, 'utf8');
-    writeFileSync(
-      changelogFile,
-      `${JSON.stringify({ schemaVersion: '2.0', updatedAt: today, entries: [] }, null, 2)}\n`,
-      'utf8',
-    );
-
-    const index = JSON.parse(readFileSync(indexFile, 'utf8'));
-    const maxOrder = index.projects.reduce((max: number, item: { order: number }) => Math.max(max, item.order), 0);
-    index.projects.push({ slug: options.slug, order: maxOrder + 1 });
-    writeFileSync(indexFile, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
+    writeFileSync(projectFile, buildProjectMarkdown(options, today), 'utf8');
+    appendToProjectList(indexFile, options.slug, options.title);
 
     console.log(`✔ 已生成项目骨架：${projectDir}`);
     console.log('');
     console.log('接下来需要补齐：');
-    console.log(`  1. projects/${options.slug}/project.json 中所有「（待填写）」`);
-    console.log(`  2. images/projects/${options.slug}/cover.png（封面，缺了数据校验会失败）`);
-    console.log('  3. projects/index.json 中的条目已自动登记（slug / order），列入即上线');
-    console.log('  4. 阶段名称与顺序由框架内置，无需填写');
+    console.log(`  1. projects/${options.slug}/index.md 的 frontmatter 与正文中所有「（待填写）」`);
+    console.log(`  2. images/projects/${options.slug}/cover.png（封面）`);
+    console.log(`  3. projects/${options.slug}/documents/ 下写文档（每篇必填 stage，note 手写，正文结构自由）`);
+    console.log('  4. projects/index.md 已登记一行；列入清单即上线，删除即下线');
+    console.log('  5. 阶段名称与顺序由框架内置，无需填写');
     console.log('');
-    console.log('完成后运行：npm run validate:data');
+    console.log('完成后运行：npm run validate:data（需先启动数据服务）');
   }
 }

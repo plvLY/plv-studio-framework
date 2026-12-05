@@ -2,15 +2,19 @@ import matter from 'gray-matter';
 import type { z } from 'zod';
 import {
   DataContractError,
+  documentMdSchema,
+  SCHEMA_VERSION,
   engineeringIndexSchema,
   parseContract,
   profileSchema,
-  projectChangelogSchema,
+  projectMdSchema,
   projectSchema,
-  projectsIndexSchema,
+  projectsIndexMdSchema,
   skillsSchema,
   validateBundle,
   validateEngineeringDocument,
+  type ChangelogEntry,
+  type DocumentChange,
   type DocumentMeta,
   type EngineeringIndex,
   type EngineeringItem,
@@ -18,9 +22,11 @@ import {
   type Project,
   type ProjectChangelog,
   type ProjectsIndex,
+  type ProjectMd,
   type Skills,
 } from './contracts';
 import { deriveEngineeringUpdates, type DerivedEngineeringUpdate } from './engineering';
+import { deriveProjectStatus } from './project-status';
 
 /** 单请求超时时间（毫秒）。 */
 const FETCH_TIMEOUT_MS = 10_000;
@@ -49,7 +55,7 @@ export class DataSourceError extends Error {
 }
 
 export interface LoadedDocument {
-  /** 文档元信息，全部来自 projects/{slug}/project.json，不依赖 Markdown 头部。 */
+  /** 文档元信息，来自正文 Markdown 的 frontmatter 与文件名。 */
   meta: DocumentMeta;
   body: string;
 }
@@ -266,30 +272,175 @@ function fetchTextRaw(path: string): Promise<string | Missing> {
   return promise;
 }
 
+/** 摘要派生标记；标记之前的正文作为列表摘要与 SEO 描述。 */
+const SUMMARY_MARKER = '<!-- more -->';
+
 /**
- * 剥离文档可能自带的 frontmatter，只保留正文。
- * 文档内容不做任何格式校验：缺少头部或头部不合规都照常渲染。
+ * 归一化 frontmatter：gray-matter 会把 YAML 的裸日期解析成 Date，
+ * 契约要求 YYYY-MM-DD 字符串。这里统一转回字符串，
+ * 让作者可以直接写自然的 YAML，不必给日期加引号。
  */
-function stripFrontmatter(raw: string): string {
-  if (!raw.startsWith('---')) {
-    return raw;
+function normalizeFrontmatter(input: unknown): Record<string, unknown> {
+  const convert = (value: unknown): unknown => {
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime())
+        ? value.toISOString()
+        : value.toISOString().slice(0, 10);
+    }
+
+    if (Array.isArray(value)) {
+      return value.map(convert);
+    }
+
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, convert(item)]),
+      );
+    }
+
+    return value;
+  };
+
+  const normalized = convert(input) as Record<string, unknown>;
+
+  // schemaVersion 在 YAML 里写成 1.0 / 2.0 会被解析为数字，契约要求字符串。
+  if (typeof normalized.schemaVersion === 'number') {
+    normalized.schemaVersion = String(normalized.schemaVersion);
   }
 
-  try {
-    return matter(raw).content;
-  } catch {
-    return raw;
-  }
+  return normalized;
 }
 
-async function loadDocument(meta: DocumentMeta): Promise<LoadedDocument> {
-  const raw = await fetchTextRaw(meta.file);
+/**
+ * 解析 Markdown：返回 frontmatter 原始数据、去掉 frontmatter 的正文与 h1 标题。
+ * frontmatter 的字段校验交给调用方的契约解析。
+ */
+function parseMarkdown(
+  raw: string,
+  path: string,
+): { data: Record<string, unknown>; body: string; heading: string | null } {
+  let data: Record<string, unknown> = {};
+  let body = raw;
 
-  if (raw === MISSING) {
-    throw new DataSourceError(meta.file, 'file', 'V-10', `${meta.file} 不存在（404）`);
+  if (raw.startsWith('---')) {
+    try {
+      const parsed = matter(raw);
+      data = normalizeFrontmatter(parsed.data as Record<string, unknown>);
+      body = parsed.content;
+    } catch (error) {
+      throw new DataSourceError(
+        path,
+        '(frontmatter)',
+        'V-20',
+        `frontmatter 解析失败：${errorMessage(error)}`,
+      );
+    }
   }
 
-  return { meta, body: stripFrontmatter(raw) };
+  const headingMatch = body.match(/^#\s+(.+?)\s*$/m);
+
+  return { data, body, heading: headingMatch?.[1] ?? null };
+}
+
+/** 剥离 frontmatter，只保留正文（供工程内容沿用）。 */
+function stripFrontmatter(raw: string): string {
+  return parseMarkdown(raw, '(markdown)').body;
+}
+
+/**
+ * 从正文派生摘要：取第一个非空段落，截断到 60 字。
+ * 有摘要标记时只取标记之前的内容。
+ */
+function deriveSummary(body: string): string {
+  const scoped = body.includes(SUMMARY_MARKER)
+    ? body.slice(0, body.indexOf(SUMMARY_MARKER))
+    : body;
+
+  const paragraphs = scoped
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph.length > 0 && !paragraph.startsWith('#'));
+
+  const first = paragraphs[0] ?? '';
+  const plain = first.replace(/[*_`>\[\]]/g, '').replace(/\s+/g, ' ').trim();
+  return plain.length > 60 ? `${plain.slice(0, 60)}…` : plain;
+}
+
+/** 把 md frontmatter 的动态条目转为对外的 changelog 条目。 */
+function deriveChangelogEntries(entries: ProjectMd['changelog']): ChangelogEntry[] {
+  return entries.map((entry, index) => ({
+    id: `${entry.date}-${index + 1}`,
+    date: entry.date,
+    title: entry.title,
+    type: entry.type,
+    note: entry.note,
+    version: entry.version ?? null,
+  }));
+}
+
+/**
+ * 从项目清单 md 的正文表格解析 slug 列表。
+ * 表格中反引号包裹的第一列即 slug，顺序即展示顺序。
+ */
+function parseProjectSlugs(body: string, path: string): ProjectsIndex {
+  const slugs: string[] = [];
+
+  for (const line of body.split(/\r?\n/)) {
+    const match = line.match(/^\|\s*\d+\s*\|\s*`([a-z0-9-]+)`\s*\|/);
+    if (match?.[1]) {
+      slugs.push(match[1]);
+    }
+  }
+
+  if (slugs.length === 0) {
+    throw new DataSourceError(path, 'projects', 'V-21', '项目清单表格中没有找到任何项目 slug');
+  }
+
+  if (new Set(slugs).size !== slugs.length) {
+    throw new DataSourceError(path, 'projects', 'V-21', '项目清单中存在重复 slug');
+  }
+
+  return {
+    schemaVersion: '1.0',
+    projects: slugs.map((slug, index) => ({ slug, order: index + 1 })),
+  };
+}
+
+/** 读取并解析单篇项目文档 md，派生出文档元信息。 */
+async function loadDocumentMarkdown(
+  slug: string,
+  id: string,
+  fallbackDate: string,
+): Promise<LoadedDocument> {
+  const path = `/projects/${slug}/documents/${id}.md`;
+  const raw = await fetchTextRaw(path);
+
+  if (raw === MISSING) {
+    throw new DataSourceError(path, 'file', 'V-10', `${path} 不存在（404）`);
+  }
+
+  const parsed = parseMarkdown(raw, path);
+  const meta = parseContract(documentMdSchema, parsed.data, path, 'V-20');
+  const changes: DocumentChange[] = meta.changes ?? [{ date: fallbackDate, note: '首次发布' }];
+  const date = meta.date ?? fallbackDate;
+  const summary = meta.summary ?? deriveSummary(parsed.body);
+
+  // 摘要标记只用于派生 summary，不进入正文渲染。
+  const body = parsed.body.replace(SUMMARY_MARKER, '').trim();
+
+  return {
+    meta: {
+      id,
+      title: parsed.heading ?? id,
+      stage: meta.stage,
+      date,
+      summary,
+      file: path,
+      order: meta.order ?? 0,
+      changes,
+    },
+    body,
+  };
 }
 
 /** 对图片路径发起 HEAD 校验，404 即报错（V-11）。 */
@@ -323,12 +474,20 @@ async function checkImage(path: string, file: string, fieldPath: string): Promis
 async function loadSiteDataInternal(): Promise<SiteData> {
   resolveDataBase();
 
-  const [profile, index, skills, engineeringIndex] = await Promise.all([
+  const [profile, indexMdRaw, skills, engineeringIndex] = await Promise.all([
     loadJson('/profile.json', profileSchema),
-    loadJson('/projects/index.json', projectsIndexSchema),
+    fetchTextRaw('/projects/index.md'),
     loadOptionalJson('/skills.json', skillsSchema),
     loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
   ]);
+
+  if (indexMdRaw === MISSING) {
+    throw new DataSourceError('/projects/index.md', '(root)', 'V-01', '项目清单 /projects/index.md 不存在（404）');
+  }
+
+  const indexMd = parseMarkdown(indexMdRaw, '/projects/index.md');
+  parseContract(projectsIndexMdSchema, indexMd.data, '/projects/index.md', 'V-20');
+  const index = parseProjectSlugs(indexMd.body, '/projects/index.md');
 
   const engineering: EngineeringData | null = engineeringIndex
     ? {
@@ -348,14 +507,87 @@ async function loadSiteDataInternal(): Promise<SiteData> {
 
   await Promise.all(
     index.projects.map(async (item) => {
-      const [project, changelog] = await Promise.all([
-        loadJson(`/projects/${item.slug}/project.json`, projectSchema),
-        loadOptionalJson(`/projects/${item.slug}/changelog.json`, projectChangelogSchema),
-      ]);
+      const path = `/projects/${item.slug}/index.md`;
+      const raw = await fetchTextRaw(path);
 
+      if (raw === MISSING) {
+        throw new DataSourceError(path, '(root)', 'V-01', `${path} 不存在（404）`);
+      }
+
+      const parsed = parseMarkdown(raw, path);
+      const md = parseContract(projectMdSchema, parsed.data, path, 'V-20');
+      const {
+        changelog: mdChangelog,
+        documents: docIds,
+        archived,
+        ...rest
+      } = md;
+
+      // updatedAt 由项目动态的最新日期派生，不再手填；
+      // 文档的 changes 日期在 deriveRecentUpdate 中合并，页面显示的最新时间更完整。
+      const latestChangelog = mdChangelog.map((entry) => entry.date).sort().at(-1);
+      const updatedAt = latestChangelog ?? md.startedAt;
+
+      // 项目状态由生命周期派生，作者不写；archived 是管理属性，优先级最高。
+      const status = deriveProjectStatus(rest.stages, archived);
+
+      // 派生字段：slug 取目录名，title 取正文 h1，其余展示字段由数据层补默认值。
+      // overview / features / architecture / delivery 已移到正文，页面不再消费这些字段。
+      const title = parsed.heading ?? item.slug;
+      const derived = {
+        schemaVersion: SCHEMA_VERSION,
+        status,
+        slug: item.slug,
+        title,
+        summary: rest.summary,
+        description: rest.summary,
+        coverAlt: `${title} 封面`,
+        code: item.slug.toUpperCase(),
+        tags: [] as string[],
+        preview: 'auto' as const,
+        overview: {
+          problem: rest.summary,
+          solution: rest.summary,
+          value: rest.summary,
+          audience: rest.summary,
+          scope: rest.summary,
+          goals: [rest.summary],
+          acceptance: [rest.summary],
+        },
+        features: [{ title, summary: rest.summary }],
+        architecture: {
+          summary: rest.summary,
+          diagram: { kind: 'mermaid' as const, source: 'flowchart LR\n  A[项目] --> B[正文]' },
+          decisions: [] as Array<{ title: string; choice: string; reason: string }>,
+        },
+        delivery: { form: 'other' as const, summary: rest.summary },
+      };
+
+      // documents 在 md 里是 id 数组，先转成占位元信息占位，
+      // 等文档 md 加载完成后回填真实 title / date / summary。
+      const placeholders = docIds.map((id) => ({
+        id,
+        title: id,
+        stage: 'requirements' as const,
+        date: md.startedAt,
+        file: `/projects/${item.slug}/documents/${id}.md`,
+      }));
+
+      const project: Project = parseContract(
+        projectSchema,
+        { ...rest, ...derived, updatedAt, documents: placeholders },
+        path,
+        'V-20',
+      );
       projects[item.slug] = project;
 
-      if (changelog) {
+      const entries = deriveChangelogEntries(mdChangelog);
+      if (entries.length > 0) {
+        const changelog: ProjectChangelog = {
+          schemaVersion: '2.0',
+          updatedAt,
+          entries,
+        };
         changelogs[item.slug] = changelog;
       }
     }),
@@ -395,12 +627,22 @@ async function loadSiteDataInternal(): Promise<SiteData> {
         return;
       }
 
-      // documents 数组即公开文档名单：未列入的文档不请求正文，也不生成路由。
-      // 展示顺序即数组顺序，不再单独维护 order。
-      const visible = project.documents;
+      // 文档 id 来自项目事实 md 的 documents[]；未列入的不生成页面。
+      const ids = project.documents.map((meta) => meta.id);
+      const loaded = await Promise.all(
+        ids.map((id) => loadDocumentMarkdown(item.slug, id, project.startedAt)),
+      );
 
-      const loaded = await Promise.all(visible.map((meta) => loadDocument(meta)));
+      // 按 frontmatter 的 order 排序，缺省用清单顺序。
+      loaded.forEach((document, position) => {
+        if (document.meta.order === 0) {
+          document.meta.order = position + 1;
+        }
+      });
+      loaded.sort((a, b) => (a.meta.order ?? 0) - (b.meta.order ?? 0));
 
+      // 把派生后的元信息回填到项目对象，供列表页与站点地图使用。
+      project.documents = loaded.map((document) => document.meta);
       documents[item.slug] = loaded;
     }),
   );
@@ -420,17 +662,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       return;
     }
 
-    imageChecks.push(checkImage(project.cover, `projects/${item.slug}/project.json`, 'cover'));
-
-    if (project.architecture.diagram.kind === 'image') {
-      imageChecks.push(
-        checkImage(
-          project.architecture.diagram.src,
-          `projects/${item.slug}/project.json`,
-          'architecture.diagram.src',
-        ),
-      );
-    }
+    imageChecks.push(checkImage(project.cover, `projects/${item.slug}/index.md`, 'cover'));
   });
 
   await Promise.all(imageChecks);
@@ -481,10 +713,10 @@ export async function getProject(slug: string): Promise<Project> {
 
   if (!project) {
     throw new DataSourceError(
-      'projects/index.json',
+      'projects/index.md',
       'projects',
       'V-04',
-      `项目 ${slug} 未在 projects/index.json 中登记`,
+      `项目 ${slug} 未在 projects/index.md 中登记`,
     );
   }
 
@@ -547,10 +779,22 @@ export async function getDocumentIndex(slug: string): Promise<DocumentMeta[]> {
   const documents = data.documents[slug];
 
   if (!documents) {
-    throw new DataSourceError(`projects/${slug}/project.json`, 'slug', 'V-04', `项目 ${slug} 不存在`);
+    throw new DataSourceError(`projects/${slug}/index.md`, 'slug', 'V-04', `项目 ${slug} 不存在`);
   }
 
   return documents.map((document) => document.meta);
+}
+
+/** 返回项目事实文件的 Markdown 正文，供项目详情页渲染。 */
+export async function getProjectBody(slug: string): Promise<string> {
+  const path = `/projects/${slug}/index.md`;
+  const raw = await fetchTextRaw(path);
+
+  if (raw === MISSING) {
+    throw new DataSourceError(path, 'file', 'V-10', `${path} 不存在（404）`);
+  }
+
+  return parseMarkdown(raw, path).body.trim();
 }
 
 /** 返回公开文档的元信息与 Markdown 正文。 */
@@ -563,7 +807,7 @@ export async function getDocument(
 
   if (!meta) {
     throw new DataSourceError(
-      `projects/${slug}/project.json`,
+      `projects/${slug}/index.md`,
       `documents.${docId}`,
       'V-05',
       `项目 ${slug} 不存在公开文档 ${docId}`,
@@ -576,7 +820,7 @@ export async function getDocument(
     throw new DataSourceError(meta.file, 'file', 'V-10', `${meta.file} 不存在（404）`);
   }
 
-  return { meta, body: stripFrontmatter(raw) };
+  return { meta, body: stripFrontmatter(raw).replace(SUMMARY_MARKER, '').trim() };
 }
 
 export function formatDataError(error: unknown): string {

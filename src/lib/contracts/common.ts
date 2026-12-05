@@ -64,12 +64,18 @@ export const imagePathSchema = z
   .regex(/^\/images\/.+/, '图片路径需以 /images/ 开头');
 
 /** 项目状态：单一当前状态，独立于项目阶段。 */
+/**
+ * 项目状态：由生命周期阶段派生，作者不手写。
+ *
+ * validating → verifying、running → operating，与生命周期模型命名统一。
+ * archived 由管理属性 archived 派生，不是阶段推导的结果。
+ */
 export const projectStatusSchema = z.enum([
   'planning',
   'developing',
-  'validating',
+  'verifying',
   'delivered',
-  'running',
+  'operating',
   'iterating',
   'archived',
 ]);

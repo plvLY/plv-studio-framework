@@ -12,12 +12,13 @@ export { STAGES, STAGE_KEYS, stageNameOf } from './contracts';
 export type { StageKey } from './contracts';
 
 /** 项目状态展示文案。 */
+/** 项目状态展示文案；状态由生命周期派生，此处只负责命名。 */
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   planning: '规划中',
   developing: '开发中',
-  validating: '验证中',
+  verifying: '验证中',
   delivered: '已交付',
-  running: '运行中',
+  operating: '运行中',
   iterating: '持续迭代',
   archived: '已归档',
 };

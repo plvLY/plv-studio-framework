@@ -194,3 +194,38 @@ export type EngineeringChange = z.infer<typeof changeSchema>;
 export type EngineeringItem = z.infer<typeof itemSchema>;
 export type EngineeringIndex = z.infer<typeof engineeringIndexSchema>;
 export type EngineeringStatus = z.infer<typeof engineeringStatusSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Markdown 事实源契约                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 工程清单 `engineering/index.md` 的 frontmatter。
+ *
+ * 只承载分类配置与体系简介；具体内容由正文表格登记（`分类/id` 行），
+ * 表格解析在数据层完成，登记即发布。
+ */
+export const engineeringIndexMdSchema = z.strictObject({
+  schemaVersion: schemaVersionSchema,
+  intro: z.string().optional(),
+  categories: z.array(categorySchema).min(1, '至少 1 个分类'),
+});
+export type EngineeringIndexMd = z.infer<typeof engineeringIndexMdSchema>;
+
+/**
+ * 工程内容 `engineering/{category}/{id}.md` 的 frontmatter。
+ *
+ * 元数据随文档走：id 取文件名、category 取目录名、title 取正文 h1、
+ * order 取清单行序，均不在 frontmatter 重复。
+ * `changes` 是动态流的唯一来源，至少一条。
+ */
+export const engineeringContentMdSchema = z.strictObject({
+  summary: z.string().optional(),
+  scope: z.string().optional(),
+  /** 流程类内容的步骤标题；说明写在正文里。 */
+  steps: z.array(z.string().min(1)).default([]),
+  /** 模型类内容的结构要点；构建期校验必须出现在正文中。 */
+  highlights: z.array(nonEmptyString).default([]),
+  changes: z.array(changeSchema).min(1, '至少记录一条变更'),
+});
+export type EngineeringContentMd = z.infer<typeof engineeringContentMdSchema>;

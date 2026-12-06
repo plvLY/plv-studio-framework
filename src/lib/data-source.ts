@@ -4,6 +4,8 @@ import {
   DataContractError,
   documentMdSchema,
   SCHEMA_VERSION,
+  engineeringContentMdSchema,
+  engineeringIndexMdSchema,
   engineeringIndexSchema,
   parseContract,
   profileSchema,
@@ -74,7 +76,7 @@ export interface SiteData {
   projects: Record<string, Project>;
   changelogs: Record<string, ProjectChangelog>;
   skills: Skills | null;
-  /** 工程内容；数据仓库未提供 /engineering/index.json 时为 null。 */
+  /** 工程内容；数据仓库未提供 /engineering/index.md 清单时为 null。 */
   engineering: EngineeringData | null;
   /** 每个项目的公开文档，按 order 升序。 */
   documents: Record<string, LoadedDocument[]>;
@@ -406,6 +408,130 @@ function parseProjectSlugs(body: string, path: string): ProjectsIndex {
   };
 }
 
+/** 工程清单表格行：`分类/id` 即一条内容，同分类内的行序即 order。 */
+interface EngineeringRow {
+  category: string;
+  id: string;
+}
+
+/**
+ * 从工程清单 md 的正文表格解析内容名单。
+ * 格式与项目清单一致：反引号包裹的「分类/id」是唯一解析目标，行序即展示顺序。
+ */
+function parseEngineeringRows(body: string, path: string): EngineeringRow[] {
+  const rows: EngineeringRow[] = [];
+
+  for (const line of body.split(/\r?\n/)) {
+    const match = line.match(/^\|\s*\d+\s*\|\s*`([a-z0-9-]+)\/([a-z0-9-]+)`\s*\|/);
+    if (match?.[1] && match[2]) {
+      rows.push({ category: match[1], id: match[2] });
+    }
+  }
+
+  if (rows.length === 0) {
+    throw new DataSourceError(path, 'items', 'V-21', '工程清单表格中没有找到任何内容条目');
+  }
+
+  const seen = new Set<string>();
+
+  rows.forEach((row, position) => {
+    const key = `${row.category}/${row.id}`;
+
+    if (seen.has(key)) {
+      throw new DataSourceError(path, `items.${position}`, 'V-21', `工程清单中存在重复条目：${key}`);
+    }
+
+    seen.add(key);
+  });
+
+  return rows;
+}
+
+/**
+ * 读取工程清单与各篇内容 md，派生出工程数据。
+ *
+ * 清单 frontmatter 提供分类配置与简介，正文表格登记发布名单；
+ * 每篇内容的元数据来自其自身 frontmatter，title 取正文 h1，
+ * order 取同分类内的清单行序，最后经 engineeringIndexSchema 统一校验。
+ */
+async function loadEngineeringData(raw: string): Promise<EngineeringData> {
+  const path = '/engineering/index.md';
+  const parsed = parseMarkdown(raw, path);
+  const manifest = parseContract(engineeringIndexMdSchema, parsed.data, path, 'V-20');
+  const rows = parseEngineeringRows(parsed.body, path);
+
+  // 同分类内按行序编号；编号在首个 await 之前完成，不受并发影响。
+  const counters = new Map<string, number>();
+
+  const loaded = await Promise.all(
+    rows.map(async (row) => {
+      const order = (counters.get(row.category) ?? 0) + 1;
+      counters.set(row.category, order);
+
+      const filePath = `/engineering/${row.category}/${row.id}.md`;
+      const rawDoc = await fetchTextRaw(filePath);
+
+      if (rawDoc === MISSING) {
+        throw new DataSourceError(
+          filePath,
+          'file',
+          'ENG-02',
+          `${filePath} 不存在（404）；请检查 engineering/index.md 的登记与文件名是否一致`,
+        );
+      }
+
+      const parsedDoc = parseMarkdown(rawDoc, filePath);
+      const meta = parseContract(engineeringContentMdSchema, parsedDoc.data, filePath, 'V-20');
+
+      return {
+        item: {
+          id: row.id,
+          title: parsedDoc.heading ?? row.id,
+          category: row.category,
+          summary: meta.summary ?? deriveSummary(parsedDoc.body),
+          path: `${row.category}/${row.id}.md`,
+          status: 'published' as const,
+          order,
+          scope: meta.scope,
+          steps: meta.steps.map((step) => ({ title: step })),
+          highlights: meta.highlights,
+          changes: meta.changes,
+        },
+        body: parsedDoc.body,
+      };
+    }),
+  );
+
+  // 清单 + 内容组装后走完整工程契约校验（分类齐全、id / order 唯一、变更升序等）。
+  const index = parseContract(
+    engineeringIndexSchema,
+    {
+      schemaVersion: manifest.schemaVersion,
+      intro: manifest.intro,
+      categories: manifest.categories,
+      items: loaded.map((entry) => entry.item),
+    },
+    path,
+    'V-02',
+  );
+
+  // 每篇正文的通用契约：一级标题、站内链接、要点一致性与通用性约束。
+  const bodies = loaded.map((entry) => entry.body);
+
+  await Promise.all(
+    index.items.map((item, position) => validateEngineeringDocument(index, item, bodies[position] ?? '')),
+  );
+
+  return {
+    index,
+    // 动态由内容自带的变更记录派生，不再单独维护动态文件。
+    updates: deriveEngineeringUpdates(index.items.filter((item) => item.status === 'published')),
+    items: index.items
+      .filter((item) => item.status === 'published')
+      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id)),
+  };
+}
+
 /** 读取并解析单篇项目文档 md，派生出文档元信息。 */
 async function loadDocumentMarkdown(
   slug: string,
@@ -474,11 +600,11 @@ async function checkImage(path: string, file: string, fieldPath: string): Promis
 async function loadSiteDataInternal(): Promise<SiteData> {
   resolveDataBase();
 
-  const [profile, indexMdRaw, skills, engineeringIndex] = await Promise.all([
+  const [profile, indexMdRaw, skills, engineeringIndexRaw] = await Promise.all([
     loadJson('/profile.json', profileSchema),
     fetchTextRaw('/projects/index.md'),
     loadOptionalJson('/skills.json', skillsSchema),
-    loadOptionalJson('/engineering/index.json', engineeringIndexSchema),
+    fetchTextRaw('/engineering/index.md'),
   ]);
 
   if (indexMdRaw === MISSING) {
@@ -489,18 +615,8 @@ async function loadSiteDataInternal(): Promise<SiteData> {
   parseContract(projectsIndexMdSchema, indexMd.data, '/projects/index.md', 'V-20');
   const index = parseProjectSlugs(indexMd.body, '/projects/index.md');
 
-  const engineering: EngineeringData | null = engineeringIndex
-    ? {
-        index: engineeringIndex,
-        // 动态由内容自带的变更记录派生，不再单独维护动态文件。
-        updates: deriveEngineeringUpdates(
-          engineeringIndex.items.filter((item) => item.status === 'published'),
-        ),
-        items: engineeringIndex.items
-          .filter((item) => item.status === 'published')
-          .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id)),
-      }
-    : null;
+  const engineering: EngineeringData | null =
+    engineeringIndexRaw === MISSING ? null : await loadEngineeringData(engineeringIndexRaw);
 
   const projects: Record<string, Project> = {};
   const changelogs: Record<string, ProjectChangelog> = {};

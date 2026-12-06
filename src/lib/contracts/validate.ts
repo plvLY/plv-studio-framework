@@ -32,7 +32,7 @@ export function validateBundle(bundle: DataBundle): string[] {
     bundle.engineering.categories.forEach((category, position) => {
       validateEngineeringHref(
         category.href,
-        'engineering/index.json',
+        'engineering/index.md',
         `categories.${position}.href`,
         routes,
       );

@@ -417,7 +417,8 @@ export const projectMdSchema = z
     startedAt: dateSchema,
     releasedAt: nullableDateSchema,
     cover: imagePathSchema,
-    stages: z.array(projectStageSchema).length(6, '阶段必须恰好 6 段'),
+    /** 增量书写：只登记有动作的阶段，未写的段由 expandProjectStages 按 pending 补齐。 */
+    stages: z.array(projectStageSchema).default([]),
     links: z.array(linkSchema).default([]),
     engineeringRefs: z.array(engineeringRefSchema).default([]),
     documents: z.array(docIdSchema).default([]),
@@ -432,14 +433,18 @@ export const projectMdSchema = z
       });
     }
 
+    const writtenStageIds = new Set<string>();
+
     project.stages.forEach((stage, index) => {
-      if (stage.id !== STAGE_KEYS[index]) {
+      if (writtenStageIds.has(stage.id)) {
         ctx.addIssue({
           code: 'custom',
           path: ['stages', index, 'id'],
-          message: `第 ${index + 1} 段的 id 应为 ${STAGE_KEYS[index]}`,
+          message: `阶段 id 重复：${stage.id}`,
         });
       }
+
+      writtenStageIds.add(stage.id);
     });
 
     const inProgressCount = project.stages.filter(
@@ -468,3 +473,25 @@ export const projectMdSchema = z
   });
 export type ProjectMd = z.infer<typeof projectMdSchema>;
 export type ProjectChangelogMdEntry = z.infer<typeof projectChangelogMdEntrySchema>;
+
+/**
+ * 把增量书写的阶段合并为顺序固定的完整六段。
+ *
+ * 作者只登记有动作的阶段，也可以整体省略；未写的段按
+ * `{ id, status: pending, 日期 null, summary 空 }` 补齐，顺序由
+ * STAGE_KEYS 决定，与书写顺序无关。合并结果满足内部六段契约。
+ */
+export function expandProjectStages(stages: ProjectMd['stages']): ProjectStage[] {
+  const written = new Map(stages.map((stage) => [stage.id, stage] as const));
+
+  return STAGE_KEYS.map(
+    (id) =>
+      written.get(id) ?? {
+        id,
+        status: 'pending' as const,
+        startedAt: null,
+        completedAt: null,
+        summary: '',
+      },
+  );
+}

@@ -14,15 +14,6 @@ import { join, resolve } from 'node:path';
 
 const DATA_REPO = resolve(process.env.DATA_REPO ?? '../plv-studio-data-plv');
 
-const STAGE_IDS = [
-  'requirements',
-  'design',
-  'development',
-  'testing',
-  'delivery',
-  'iteration',
-] as const;
-
 const PROJECT_TYPES = ['web', 'agent', 'tool', 'software', 'other'] as const;
 
 interface Options {
@@ -87,16 +78,8 @@ function yamlString(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-/** 按精简的项目事实字段契约生成 index.md；正文自由组织，阶段固定六段且均为 pending。 */
+/** 按精简的项目事实字段契约生成 index.md；正文自由组织，stages 不预写（开始一段登记一段）。 */
 function buildProjectMarkdown(options: Options, today: string): string {
-  const stages = STAGE_IDS.map(
-    (id) => `  - id: ${id}
-    status: pending
-    startedAt: null
-    completedAt: null
-    summary: ""`,
-  ).join('\n');
-
   return `---
 summary: ${yamlString(options.summary)}
 type: ${options.type}
@@ -108,8 +91,6 @@ owner: ${yamlString('（待填写）')}
 startedAt: ${today}
 releasedAt: null
 cover: /images/projects/${options.slug}/cover.png
-stages:
-${stages}
 links: []
 engineeringRefs: []
 documents: []
@@ -186,8 +167,8 @@ if (!options) {
     console.log(`  2. images/projects/${options.slug}/cover.png（封面）`);
     console.log(`  3. projects/${options.slug}/documents/ 下写文档（每篇必填 stage，note 手写，正文结构自由）`);
     console.log('  4. projects/index.md 已登记一行；列入清单即上线，删除即下线');
-    console.log('  5. 阶段名称与顺序由框架内置，无需填写');
+    console.log('  5. stages 不用预写：阶段开始后在 frontmatter 逐段登记即可，未写的段默认待执行');
     console.log('');
-    console.log('完成后运行：npm run validate:data（需先启动数据服务）');
+    console.log('完成后运行：npm run validate:data（会自动启动临时数据服务）');
   }
 }

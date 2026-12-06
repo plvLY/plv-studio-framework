@@ -7,6 +7,7 @@ import {
   engineeringContentMdSchema,
   engineeringIndexMdSchema,
   engineeringIndexSchema,
+  expandProjectStages,
   parseContract,
   profileSchema,
   projectMdSchema,
@@ -156,6 +157,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** 汇总 fetch 失败的根本原因：undici 把连接层错误挂在 error.cause 上。 */
+function describeFetchCause(error: Error): string {
+  const cause = (error as { cause?: unknown }).cause;
+
+  if (cause instanceof Error) {
+    return `${error.message}（${cause.message}）`;
+  }
+
+  return cause !== undefined ? `${error.message}（${String(cause)}）` : error.message;
+}
+
 /** 带 10s 超时与 2 次重试的 fetch；4xx（429 除外）不重试，原样返回。 */
 async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
   let lastError: unknown = null;
@@ -184,7 +196,9 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  // 重试耗尽仍失败：带上目标地址与根本原因，避免只看到 "fetch failed"。
+  const detail = lastError instanceof Error ? describeFetchCause(lastError) : String(lastError);
+  throw new DataSourceError(url, '(root)', 'NET-01', `数据请求失败：${url}；${detail}`);
 }
 
 function request(path: string, init: RequestInit = {}): Promise<Response> {
@@ -636,8 +650,12 @@ async function loadSiteDataInternal(): Promise<SiteData> {
         changelog: mdChangelog,
         documents: docIds,
         archived,
+        stages: writtenStages,
         ...rest
       } = md;
+
+      // stages 允许增量书写：按 id 合并出顺序固定的完整六段。
+      const stages = expandProjectStages(writtenStages);
 
       // updatedAt 由项目动态的最新日期派生，不再手填；
       // 文档的 changes 日期在 deriveRecentUpdate 中合并，页面显示的最新时间更完整。
@@ -645,7 +663,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       const updatedAt = latestChangelog ?? md.startedAt;
 
       // 项目状态由生命周期派生，作者不写；archived 是管理属性，优先级最高。
-      const status = deriveProjectStatus(rest.stages, archived);
+      const status = deriveProjectStatus(stages, archived);
 
       // 派生字段：slug 取目录名，title 取正文 h1，其余展示字段由数据层补默认值。
       // overview / features / architecture / delivery 已移到正文，页面不再消费这些字段。
@@ -691,7 +709,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
 
       const project: Project = parseContract(
         projectSchema,
-        { ...rest, ...derived, updatedAt, documents: placeholders },
+        { ...rest, stages, ...derived, updatedAt, documents: placeholders },
         path,
         'V-20',
       );

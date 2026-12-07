@@ -8,10 +8,10 @@ import EmptyState from '../../../components/ui/EmptyState.astro';
 const data = await loadSiteData();
 const engineering = data.engineering;
 const updates = engineering?.updates ?? [];
-const categories = engineering?.index.categories ?? [];
+const domains = engineering?.index.domains ?? [];
 
-const categoryNames = Object.fromEntries(
-  categories.map((category) => [category.id, category.name]),
+const domainNames = Object.fromEntries(
+  domains.map((domain) => [domain.id, domain.nameZh]),
 ) as Record<string, string>;
 
 const title = '内容变更记录';
@@ -37,11 +37,11 @@ const description = 'PLV Studio 工程内容的新增与修订记录，由各篇
     <div class="updates-list">
       {
         updates.length > 0 ? (
-          <EngineeringUpdates updates={updates} categoryNames={categoryNames} />
+          <EngineeringUpdates updates={updates} domainNames={domainNames} />
         ) : (
           <EmptyState
             title="暂无变更记录"
-            description="工程内容新增或修订后，会在这里按时间记录。"
+            description="工程内容发布并记录变更后，会在这里按时间展示。"
             linkHref="/engineering/"
             linkLabel="返回工程"
           />

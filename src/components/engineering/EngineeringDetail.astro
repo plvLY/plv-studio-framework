@@ -1,5 +1,5 @@
 ---
-import type { EngineeringCategory, EngineeringItem } from '../../lib/contracts';
+import type { EngineeringDomain, EngineeringItem } from '../../lib/contracts';
 import MarkdownBody from '../docs/MarkdownBody.astro';
 import DocToc from '../docs/DocToc.astro';
 import DocPager from '../docs/DocPager.astro';
@@ -17,9 +17,9 @@ interface PagerLink {
 
 interface Props {
   item: EngineeringItem;
-  category?: EngineeringCategory;
-  /** 全部内容分类，用于侧栏的分类导航。 */
-  categories?: readonly EngineeringCategory[];
+  domain?: EngineeringDomain;
+  /** 全部领域，用于侧栏的领域导航。 */
+  domains?: readonly EngineeringDomain[];
   html: string;
   headings: readonly HeadingItem[];
   siblings: readonly EngineeringItem[];
@@ -27,14 +27,14 @@ interface Props {
   next?: PagerLink;
 }
 
-const { item, category, categories = [], html, headings, siblings, prev, next } = Astro.props;
+const { item, domain, domains = [], html, headings, siblings, prev, next } = Astro.props;
 
 const tocItems = headings
   .filter((heading) => heading.depth === 2 || heading.depth === 3)
   .map((heading) => ({ id: heading.slug, text: heading.text, level: heading.depth }));
 
-const categoryName = category?.name ?? item.category;
-const categoryHref = `/engineering/${item.category}/`;
+const domainName = domain?.nameZh ?? item.domain;
+const domainHref = `/engineering/${item.domain}/`;
 
 /** 变更记录倒序：最近一次排在最前。 */
 const changes = [...item.changes].reverse();
@@ -46,15 +46,15 @@ const changes = [...item.changes].reverse();
     <span aria-hidden="true">/</span>
     <a href="/engineering/">工程</a>
     <span aria-hidden="true">/</span>
-    <a href={categoryHref}>{categoryName}</a>
+    <a href={domainHref}>{domainName}</a>
     <span aria-hidden="true">/</span>
     <span aria-current="page">{item.title}</span>
   </nav>
 
   <header class="engineering-detail__head">
     <p class="engineering-detail__kicker">
-      {categoryName}
-      {category && <span class="engineering-detail__kicker-en">{category.nameEn}</span>}
+      {domainName}
+      {domain && <span class="engineering-detail__kicker-en">{domain.nameEn}</span>}
     </p>
     <h1 class="engineering-detail__title">{item.title}</h1>
     {item.scope && <p class="engineering-detail__scope">{item.scope}</p>}
@@ -98,7 +98,7 @@ const changes = [...item.changes].reverse();
               {siblings.map((sibling) => (
                 <li>
                   <a
-                    href={`/engineering/${sibling.category}/${sibling.id}/`}
+                    href={`/engineering/${sibling.domain}/${sibling.id}/`}
                     aria-current={sibling.id === item.id ? 'page' : undefined}
                   >
                     {sibling.title}
@@ -111,17 +111,17 @@ const changes = [...item.changes].reverse();
       }
 
       {
-        categories.length > 1 && (
-          <section class="engineering-detail__categories">
-            <p class="engineering-detail__aside-label">其他分类</p>
-            <ul class="engineering-detail__category-list">
-              {categories.map((entry) => (
+        domains.length > 1 && (
+          <section class="engineering-detail__domains">
+            <p class="engineering-detail__aside-label">其他领域</p>
+            <ul class="engineering-detail__domain-list">
+              {domains.map((entry) => (
                 <li>
                   <a
                     href={entry.href}
-                    aria-current={entry.id === item.category ? 'page' : undefined}
+                    aria-current={entry.id === item.domain ? 'page' : undefined}
                   >
-                    {entry.name}
+                    {entry.nameZh}
                   </a>
                 </li>
               ))}
@@ -277,7 +277,7 @@ const changes = [...item.changes].reverse();
   }
 
   .engineering-detail__siblings,
-  .engineering-detail__categories {
+  .engineering-detail__domains {
     padding-top: var(--space-4);
     border-top: var(--border-width) solid var(--color-border);
   }
@@ -292,7 +292,7 @@ const changes = [...item.changes].reverse();
   }
 
   .engineering-detail__sibling-list,
-  .engineering-detail__category-list {
+  .engineering-detail__domain-list {
     display: grid;
     gap: 2px;
     margin: 0;
@@ -301,7 +301,7 @@ const changes = [...item.changes].reverse();
   }
 
   .engineering-detail__sibling-list a,
-  .engineering-detail__category-list a {
+  .engineering-detail__domain-list a {
     display: block;
     padding: 6px 8px;
     border-radius: var(--radius-sm);
@@ -312,13 +312,13 @@ const changes = [...item.changes].reverse();
   }
 
   .engineering-detail__sibling-list a:hover,
-  .engineering-detail__category-list a:hover {
+  .engineering-detail__domain-list a:hover {
     background: var(--color-surface);
     color: var(--color-text-primary);
   }
 
   .engineering-detail__sibling-list a[aria-current='page'],
-  .engineering-detail__category-list a[aria-current='page'] {
+  .engineering-detail__domain-list a[aria-current='page'] {
     background: var(--color-brand-soft);
     color: var(--color-brand);
     font-weight: var(--font-weight-semibold);

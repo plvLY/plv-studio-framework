@@ -2,8 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
 import { deriveFeatured, deriveProjectStats, deriveProjectUpdates } from '../lib/derive';
-import { dedupeByContent, selectAcrossCategories } from '../lib/engineering';
-import { ENGINEERING_CONTENT_CATEGORIES } from '../lib/contracts';
+import { dedupeByContent, selectAcrossDomains } from '../lib/engineering';
 import Hero from '../components/project/Hero.astro';
 import StudioOverview from '../components/project/StudioOverview.astro';
 import FeaturedCard from '../components/project/FeaturedCard.astro';
@@ -25,7 +24,9 @@ const projects = data.index.projects
 
 const stats = deriveProjectStats(projects);
 const engineeringItems = data.engineering?.items ?? [];
-const engineeringCategories = data.engineering?.index.categories ?? [];
+const engineeringDomains = [...(data.engineering?.index.domains ?? [])].sort(
+  (left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id),
+);
 
 const featured = deriveFeatured(projects).slice(0, FEATURED_PROJECT_LIMIT);
 /** 1 个项目横向档案卡；2 个一大一小；更多则三列网格。 */
@@ -37,18 +38,18 @@ const featuredLayout =
  * 若直接按全局排序取前几条，结果会全落在 order 最靠前的分类上，
  * 让访客以为工程模块只有流程一类内容。
  */
-const engineeringHighlights = selectAcrossCategories(
+const engineeringHighlights = selectAcrossDomains(
   engineeringItems,
-  ENGINEERING_CONTENT_CATEGORIES,
+  engineeringDomains.map((domain) => domain.id),
   ENGINEERING_HIGHLIGHT_LIMIT,
 );
 
-const categoryNameOf = (id: string) =>
-  engineeringCategories.find((category) => category.id === id)?.name ?? id;
+const domainNameOf = (id: string) =>
+  engineeringDomains.find((domain) => domain.id === id)?.nameZh ?? id;
 
-/** 分类名称映射，供工程预览组件展示标签，避免各处硬编码分类名。 */
-const categoryNames = Object.fromEntries(
-  engineeringCategories.map((category) => [category.id, category.name]),
+/** 领域名称映射，供工程预览组件展示标签。 */
+const domainNames = Object.fromEntries(
+  engineeringDomains.map((domain) => [domain.id, domain.nameZh]),
 ) as Record<string, string>;
 
 // Recent Updates：合并项目动态与工程动态，按真实日期倒序，只保留摘要与入口。
@@ -67,7 +68,7 @@ const recentUpdates = [
     title: update.title,
     summary: update.summary,
     type: 'engineering' as const,
-    source: categoryNameOf(update.category),
+    source: domainNameOf(update.domain),
     href: update.href,
   })),
 ]
@@ -144,7 +145,7 @@ const description = data.profile.seo.defaultDescription;
         <EngineeringPreview
           intro={data.engineering.index.intro ?? '工程体系整理中。'}
           items={engineeringHighlights}
-          categoryNames={categoryNames}
+          domainNames={domainNames}
         />
       ) : (
         <EmptyState

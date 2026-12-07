@@ -3,11 +3,9 @@ import PageLayout from '../../../layouts/PageLayout.astro';
 import { getEngineering } from '../../../lib/data-source';
 import {
   engineeringItemsOf,
-  findEngineeringCategory,
+  findEngineeringDomain,
   sortByOrder,
 } from '../../../lib/engineering';
-import { ENGINEERING_CONTENT_CATEGORIES } from '../../../lib/contracts';
-import type { EngineeringItem } from '../../../lib/contracts';
 import PageHeader from '../../../components/ui/PageHeader.astro';
 import EngineeringDocList from '../../../components/engineering/EngineeringDocList.astro';
 import EmptyState from '../../../components/ui/EmptyState.astro';
@@ -19,31 +17,38 @@ export async function getStaticPaths() {
     return [];
   }
 
-  return ENGINEERING_CONTENT_CATEGORIES.map((category) => ({ params: { category } }));
+  // 领域页由数据仓库的 domains 配置生成：0 文章时依然有 4 个领域页。
+  return [...engineering.index.domains]
+    .sort((left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id))
+    .map((domain) => ({ params: { domain: domain.id } }));
 }
 
-const categoryId = Astro.params.category;
+const domainId = Astro.params.domain;
 
-if (!categoryId) {
-  throw new Error('缺少工程分类');
+if (!domainId) {
+  throw new Error('缺少工程领域');
 }
 
 const engineering = await getEngineering();
-const category = findEngineeringCategory(engineering?.index, categoryId);
-const items = sortByOrder(
-  engineeringItemsOf(
-    engineering?.items ?? [],
-    categoryId as EngineeringItem['category'],
-  ),
+const domain = findEngineeringDomain(engineering?.index, domainId);
+const items = sortByOrder(engineeringItemsOf(engineering?.items ?? [], domainId));
+
+/* 二级领域分组：由item.topics派生，仅展示，不进入 URL；无内容时不渲染空分组。 */
+const groups = new Map<string, typeof items>();
+items.forEach((item) => {
+  const key = item.topics.join(' / ') || '未分组';
+  const group = groups.get(key) ?? [];
+  group.push(item);
+  groups.set(key, group);
+});
+
+/* 领域导航：让读者可以在四个领域之间横向跳转 */
+const siblingDomains = [...(engineering?.index.domains ?? [])].sort(
+  (left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id),
 );
 
-/* 分类导航：让读者可以在四个内容分类之间横向跳转，不必退回工程首页 */
-const siblingCategories = [...(engineering?.index.categories ?? [])].sort(
-  (left, right) => left.order - right.order || left.id.localeCompare(right.id),
-);
-
-const title = `${category?.name ?? categoryId} — 工程`;
-const description = category?.summary ?? 'PLV Studio 工程内容。';
+const title = `${domain?.nameZh ?? domainId} — 工程`;
+const description = domain?.summary ?? 'PLV Studio 工程内容。';
 ---
 
 <PageLayout title={title} description={description}>
@@ -53,26 +58,26 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
       <span aria-hidden="true">/</span>
       <a href="/engineering/">工程</a>
       <span aria-hidden="true">/</span>
-      <span aria-current="page">{category?.name ?? categoryId}</span>
+      <span aria-current="page">{domain?.nameZh ?? domainId}</span>
     </nav>
 
     <PageHeader
-      kicker={category?.nameEn}
-      title={category?.name ?? categoryId}
-      description={category?.summary}
+      kicker={domain?.nameEn}
+      title={domain?.nameZh ?? domainId}
+      description={domain?.summary}
       meta={`共 ${items.length} 篇`}
     />
 
     {
-      siblingCategories.length > 1 && (
-        <nav class="category-nav" aria-label="工程分类">
-          {siblingCategories.map((entry) => (
+      siblingDomains.length > 1 && (
+        <nav class="category-nav" aria-label="工程领域">
+          {siblingDomains.map((entry) => (
             <a
-              class:list={['category-nav__item', { 'is-current': entry.id === categoryId }]}
+              class:list={['category-nav__item', { 'is-current': entry.id === domainId }]}
               href={entry.href}
-              aria-current={entry.id === categoryId ? 'page' : undefined}
+              aria-current={entry.id === domainId ? 'page' : undefined}
             >
-              {entry.name}
+              {entry.nameZh}
             </a>
           ))}
         </nav>
@@ -81,11 +86,13 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
 
     {
       items.length > 0 ? (
-        <EngineeringDocList items={items} />
+        [...groups.entries()].map(([label, group]) => (
+          <EngineeringDocList items={group} label={label} />
+        ))
       ) : (
         <EmptyState
-          title="该分类暂无公开内容"
-          description="内容发布后会出现在这里。"
+          title="该领域暂无公开内容"
+          description="该领域的方法与规范会在内容发布后显示在这里。"
           linkHref="/engineering/"
           linkLabel="返回工程"
         />
@@ -123,7 +130,6 @@ const description = category?.summary ?? 'PLV Studio 工程内容。';
     text-decoration: underline;
   }
 
-  /* 分类导航：当前分类用品牌色实底，其余为发丝线描边 */
   .category-nav {
     display: flex;
     flex-wrap: wrap;

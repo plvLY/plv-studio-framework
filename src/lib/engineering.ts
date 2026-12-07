@@ -1,4 +1,4 @@
-import type { EngineeringCategory, EngineeringIndex, EngineeringItem } from './contracts';
+import type { EngineeringDomain, EngineeringIndex, EngineeringItem } from './contracts';
 
 /** 由内容变更记录派生出的动态条目。 */
 export interface DerivedEngineeringUpdate {
@@ -8,7 +8,8 @@ export interface DerivedEngineeringUpdate {
   title: string;
   /** 本次变更说明。 */
   summary: string;
-  category: EngineeringItem['category'];
+  /** 所属一级领域 id。 */
+  domain: string;
   href: string;
   /** 内容的第一条记录为新增，之后为修订。 */
   type: 'created' | 'revised';
@@ -16,9 +17,9 @@ export interface DerivedEngineeringUpdate {
 
 export function engineeringItemsOf(
   items: readonly EngineeringItem[],
-  category: EngineeringItem['category'],
+  domain: string,
 ): EngineeringItem[] {
-  return items.filter((item) => item.category === category);
+  return items.filter((item) => item.domain === domain);
 }
 
 /** 按 order 升序排列内容，保证列表序号与数据顺序一致。 */
@@ -29,9 +30,9 @@ export function sortByOrder(items: readonly EngineeringItem[]): EngineeringItem[
 }
 
 /**
- * 取分类内的首页精选内容：order 升序的前 limit 篇。
+ * 取领域内的首页精选内容：order 升序的前 limit 篇。
  *
- * 精选不逐篇标记，由分类的 featuredLimit 与 order 共同决定，
+ * 精选不逐篇标记，由领域的 featuredLimit 与 order 共同决定，
  * 新增内容只需给 order，不必额外决定「是否进首页精选」。
  */
 export function selectHighlights(
@@ -42,18 +43,18 @@ export function selectHighlights(
 }
 
 /**
- * 跨分类轮转取样：每个分类先各取一条，再回到第一个分类继续。
+ * 跨领域轮转取样：每个领域先各取一条，再回到第一个领域继续。
  *
- * 用于首页「工程预览」这类需要代表多个分类的场景——
- * 直接对全量内容排序取前几条，会把结果全压在 order 最靠前的分类上，
+ * 用于首页「工程预览」这类需要代表多个领域的场景——
+ * 直接对全量内容排序取前几条，会把结果全压在 order 最靠前的领域上，
  * 让读者误以为整个工程模块只有那一类内容。
  */
-export function selectAcrossCategories(
+export function selectAcrossDomains(
   items: readonly EngineeringItem[],
-  categories: readonly EngineeringItem['category'][],
+  domains: readonly string[],
   limit: number,
 ): EngineeringItem[] {
-  const pools = categories.map((category) => sortByOrder(engineeringItemsOf(items, category)));
+  const pools = domains.map((domain) => sortByOrder(engineeringItemsOf(items, domain)));
   const picked: EngineeringItem[] = [];
 
   for (let round = 0; picked.length < limit; round += 1) {
@@ -82,12 +83,12 @@ export function selectAcrossCategories(
   return picked;
 }
 
-/** 统计各分类的内容总数，供目录条显示规模。 */
-export function countByCategory(
+/** 统计各领域的内容总数，供目录条显示规模。 */
+export function countByDomain(
   items: readonly EngineeringItem[],
 ): Record<string, number> {
   return items.reduce<Record<string, number>>((counts, item) => {
-    counts[item.category] = (counts[item.category] ?? 0) + 1;
+    counts[item.domain] = (counts[item.domain] ?? 0) + 1;
 
     return counts;
   }, {});
@@ -98,7 +99,6 @@ export function countByCategory(
  *
  * 动态不再是独立维护的数据文件，而是内容的函数：
  * 每篇内容的每条变更记录展开成一条动态，链接指向内容本身。
- * 站点自身的开发事件不属于工程内容，不在这里出现。
  */
 export function deriveEngineeringUpdates(
   items: readonly EngineeringItem[],
@@ -119,8 +119,9 @@ export function deriveEngineeringUpdates(
           date: change.date,
           title: item.title,
           summary: change.note,
-          category: item.category,
-          href: `/engineering/${item.category}/${item.id}/`,
+          domain: item.domain,
+          // URL 只用领域 + 内容 id，二级/三级领域不进入链接。
+          href: `/engineering/${item.domain}/${item.id}/`,
           type: index === 0 ? 'created' : 'revised',
         },
       });
@@ -160,11 +161,11 @@ export function dedupeByContent(
   });
 }
 
-export function findEngineeringCategory(
+export function findEngineeringDomain(
   index: EngineeringIndex | null | undefined,
   id: string,
-): EngineeringCategory | undefined {
-  return index?.categories.find((category) => category.id === id);
+): EngineeringDomain | undefined {
+  return index?.domains.find((domain) => domain.id === id);
 }
 
 /**

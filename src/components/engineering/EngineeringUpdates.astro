@@ -3,23 +3,23 @@ import type { DerivedEngineeringUpdate } from '../../lib/engineering';
 
 interface Props {
   updates: readonly DerivedEngineeringUpdate[];
-  /** 分类 id 到展示名称的映射，由页面从索引数据传入。 */
-  categoryNames: Record<string, string>;
+  /** 领域 id 到展示名称的映射，由页面从索引数据传入。 */
+  domainNames: Record<string, string>;
   /** 首页展示“全部动态”入口。 */
   showAllLink?: boolean;
 }
 
-const { updates, categoryNames, showAllLink = false } = Astro.props;
+const { updates, domainNames, showAllLink = false } = Astro.props;
 
 /**
- * 连续同分类的条目只显示一次分类标签。
+ * 连续同领域的条目只显示一次领域标签。
  *
- * 变更记录按时间排列，同一批改动常属于同一分类，逐条重复分类名
- * 会让「工程流程」这类词在页面上高频出现。用 visibility 隐藏而非移除，
+ * 变更记录按时间排列，同一批改动常属于同一领域，逐条重复领域名
+ * 会让领域名在页面上高频出现。用 visibility 隐藏而非移除，
  * 保留占位以保证各条目的标题仍在同一基线上。
  */
-const categoryVisible = updates.map(
-  (update, index) => index === 0 || updates[index - 1].category !== update.category,
+const domainVisible = updates.map(
+  (update, index) => index === 0 || updates[index - 1].domain !== update.domain,
 );
 
 const typeLabel: Record<DerivedEngineeringUpdate['type'], string> = {
@@ -45,11 +45,11 @@ const typeLabel: Record<DerivedEngineeringUpdate['type'], string> = {
 
               <span
                 class:list={[
-                  'engineering-update__category',
-                  { 'engineering-update__category--hidden': !categoryVisible[index] },
+                  'engineering-update__domain',
+                  { 'engineering-update__domain--hidden': !domainVisible[index] },
                 ]}
               >
-                {categoryNames[update.category] ?? update.category}
+                {domainNames[update.domain] ?? update.domain}
               </span>
             </p>
 
@@ -132,7 +132,7 @@ const typeLabel: Record<DerivedEngineeringUpdate['type'], string> = {
     color: var(--color-brand);
   }
 
-  .engineering-update__category {
+  .engineering-update__domain {
     color: var(--color-text-secondary);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
@@ -140,7 +140,7 @@ const typeLabel: Record<DerivedEngineeringUpdate['type'], string> = {
   }
 
   /* 连续同分类时保留占位但不显示，标题基线才不会错位 */
-  .engineering-update__category--hidden {
+  .engineering-update__domain--hidden {
     visibility: hidden;
   }
 

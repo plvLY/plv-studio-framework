@@ -77,15 +77,14 @@ export const GET: APIRoute = async () => {
       lastmod: latest(engineering.updates.map((update) => update.date)),
     });
 
-    const categories = [...new Set(engineering.items.map((item) => item.category))];
-
-    categories.forEach((category) => {
-      entries.push({ path: `/engineering/${category}/`, lastmod: engineeringLastmod });
+    // 领域页由配置生成，0 文章时也必须进入 sitemap。
+    engineering.index.domains.forEach((domain) => {
+      entries.push({ path: domain.href, lastmod: engineeringLastmod });
     });
 
     engineering.items.forEach((item) => {
       entries.push({
-        path: `/engineering/${item.category}/${item.id}/`,
+        path: `/engineering/${item.domain}/${item.id}/`,
         lastmod: item.updatedAt,
       });
     });

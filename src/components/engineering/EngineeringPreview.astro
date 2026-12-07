@@ -4,11 +4,11 @@ import type { EngineeringItem } from '../../lib/contracts';
 interface Props {
   intro: string;
   items: readonly EngineeringItem[];
-  /** 分类 id 到展示名称的映射，由页面从索引数据传入，避免标签硬编码后与分类名脱节。 */
-  categoryNames: Record<string, string>;
+  /** 领域 id 到展示名称的映射，由页面从索引数据传入。 */
+  domainNames: Record<string, string>;
 }
 
-const { intro, items, categoryNames } = Astro.props;
+const { intro, items, domainNames } = Astro.props;
 ---
 
 <div class="engineering-preview">
@@ -17,15 +17,15 @@ const { intro, items, categoryNames } = Astro.props;
   </div>
 
   {
-    items.length > 0 && (
+    items.length > 0 ? (
       <ul class="engineering-preview__highlights">
         {items.map((item) => (
           <li class="engineering-preview__item">
             <a
               class="engineering-preview__link"
-              href={`/engineering/${item.category}/${item.id}/`}
+              href={`/engineering/${item.domain}/${item.id}/`}
             >
-              <span class="engineering-preview__type">{categoryNames[item.category] ?? item.category}</span>
+              <span class="engineering-preview__type">{domainNames[item.domain] ?? item.domain}</span>
               <span class="engineering-preview__title">{item.title}</span>
               <span class="engineering-preview__summary">{item.summary}</span>
               <span class="engineering-preview__more">查看详情 →</span>
@@ -33,6 +33,8 @@ const { intro, items, categoryNames } = Astro.props;
           </li>
         ))}
       </ul>
+    ) : (
+      <p class="engineering-preview__empty">内容整理中，方法与规范会在发布后显示在这里。</p>
     )
   }
 </div>
@@ -57,6 +59,14 @@ const { intro, items, categoryNames } = Astro.props;
     color: var(--color-text-secondary);
     font-size: var(--font-size-base);
     line-height: var(--line-height-body);
+  }
+
+  .engineering-preview__empty {
+    margin: 0;
+    align-self: center;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
   }
 
   .engineering-preview__highlights {

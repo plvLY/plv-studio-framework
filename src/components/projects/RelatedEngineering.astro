@@ -12,7 +12,7 @@ const { items } = Astro.props;
   {
     items.map((item) => (
       <li class="related-engineering__item">
-        <a class="related-engineering__link" href={`/engineering/${item.category}/${item.id}/`}>
+        <a class="related-engineering__link" href={`/engineering/${item.domain}/${item.id}/`}>
           <span class="related-engineering__title">{item.title}</span>
           <span class="related-engineering__summary">{item.summary}</span>
         </a>

@@ -16,7 +16,7 @@ import {
   stageKeySchema,
   stageStatusSchema,
 } from './common';
-import { engineeringContentCategorySchema } from './engineering';
+import { engineeringDomainIdSchema } from './engineering';
 
 /**
  * 项目集合索引条目。
@@ -180,7 +180,7 @@ const deliverySchema = z.strictObject({
 
 /** 关联工程内容。 */
 const engineeringRefSchema = z.strictObject({
-  category: engineeringContentCategorySchema,
+  domain: engineeringDomainIdSchema,
   id: docIdSchema,
 });
 

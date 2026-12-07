@@ -2,14 +2,12 @@
 import PageLayout from '../../layouts/PageLayout.astro';
 import { loadSiteData } from '../../lib/data-source';
 import {
-  countByCategory,
+  countByDomain,
   dedupeByContent,
   engineeringItemsOf,
   selectHighlights,
 } from '../../lib/engineering';
 import EngineeringCategoryIndex from '../../components/engineering/EngineeringCategoryIndex.astro';
-import WorkflowSection from '../../components/engineering/WorkflowSection.astro';
-import ModelCollection from '../../components/engineering/ModelCollection.astro';
 import EngineeringDocList from '../../components/engineering/EngineeringDocList.astro';
 import EngineeringUpdates from '../../components/engineering/EngineeringUpdates.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
@@ -20,59 +18,34 @@ const data = await loadSiteData();
 const engineering = data.engineering;
 
 const items = engineering?.items ?? [];
-const categories = [...(engineering?.index.categories ?? [])].sort(
-  (left, right) => left.order - right.order || left.id.localeCompare(right.id),
+/** 领域顺序来自数据配置的字符串 order，使用 localeCompare。 */
+const domains = [...(engineering?.index.domains ?? [])].sort(
+  (left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id),
 );
 const allUpdates = engineering?.updates ?? [];
 
-/**
- * 首页「最近更新」只展示最近被改动的若干篇内容。
- *
- * 动态流由各篇内容自带的变更记录派生，同一篇内容多次修订会产生多条记录，
- * 首页按内容去重，只保留每篇的最近一次变更。
- */
+/** 首页「最近更新」只展示最近被改动的若干篇内容。 */
 const RECENT_UPDATE_LIMIT = 2;
 const recentUpdates = dedupeByContent(allUpdates).slice(0, RECENT_UPDATE_LIMIT);
 
-/** 分类 id 到页内分区锚点的映射，目录条与分区标题共用一套锚点。 */
-const SECTION_ANCHORS: Record<string, string> = {
-  workflows: 'process',
-  models: 'models',
-  practices: 'practices',
-  standards: 'standards',
-};
-
-const counts = countByCategory(items);
-const categoryById = new Map(categories.map((category) => [category.id, category]));
+const counts = countByDomain(items);
+const domainById = new Map(domains.map((domain) => [domain.id, domain]));
 
 /**
- * 取分类在首页展示的精选内容：order 升序的前 featuredLimit 篇。
- * 精选不逐篇标记，新增内容只需决定 order。
+ * 取领域在首页展示的精选内容：order 升序的前 featuredLimit 篇。
+ * 精选不逐篇标记，新增内容只需给 order。
  */
-const highlightsOf = (categoryId: string) => {
-  const limit = categoryById.get(categoryId)?.featuredLimit ?? 2;
-
-  return selectHighlights(
-    engineeringItemsOf(items, categoryId as (typeof items)[number]['category']),
-    limit,
-  );
+const highlightsOf = (domainId: string) => {
+  const limit = domainById.get(domainId)?.featuredLimit ?? 2;
+  return selectHighlights(engineeringItemsOf(items, domainId), limit);
 };
 
-const processes = highlightsOf('workflows');
-const models = highlightsOf('models');
-const practices = highlightsOf('practices');
-const standards = highlightsOf('standards');
-
-const categoryNames = Object.fromEntries(
-  categories.map((category) => [category.id, category.name]),
-) as Record<string, string>;
-
-/** 目录条：四个内容分区 + 最近更新，与下方区块一一对应。 */
+/** 目录条：所有领域 + 最近更新，与下方区块一一对应。 */
 const indexEntries = [
-  ...categories.map((category) => ({
-    id: SECTION_ANCHORS[category.id] ?? category.id,
-    name: category.name,
-    count: counts[category.id] ?? 0,
+  ...domains.map((domain) => ({
+    id: domain.id,
+    name: domain.nameZh,
+    count: counts[domain.id] ?? 0,
     unit: '篇',
   })),
   {
@@ -93,7 +66,7 @@ const latestUpdate = [items.map((item) => item.updatedAt), allUpdates.map((u) =>
   .at(-1);
 
 const title = '工程';
-const description = '工程流程、工程模型、实践方法与技术架构规范，记录 PLV Studio 如何做，以及为什么这样做。';
+const description = '工程体系与规范：记录研发中总结出的通用方法，覆盖需求推进、软件开发、AI Agent 与质量交付。';
 ---
 
 <PageLayout title={title} description={description}>
@@ -101,12 +74,12 @@ const description = '工程流程、工程模型、实践方法与技术架构�
     <PageHeader
       kicker="ENGINEERING"
       title="工程体系与规范"
-      description="把项目研发中的取舍沉淀成可复用的方法：流程怎么走、模型怎么定义、实践怎么做、规范怎么定。"
+      description="把研发中的取舍沉淀成可复用的方法：按能力领域组织，随实践持续成长。"
     >
       <p class="engineering-facts" slot="footer">
         <span class="engineering-facts__item">
-          <span class="engineering-facts__value">{categories.length}</span>
-          <span class="engineering-facts__unit">个内容分类</span>
+          <span class="engineering-facts__value">{domains.length}</span>
+          <span class="engineering-facts__unit">个领域</span>
         </span>
         <span class="engineering-facts__item">
           <span class="engineering-facts__value">{items.length}</span>
@@ -131,77 +104,33 @@ const description = '工程流程、工程模型、实践方法与技术架构�
   {
     engineering ? (
       <>
-        <section class="container engineering-section" id="process">
-          <SectionHeading
-            kicker={categoryById.get('workflows')?.nameEn}
-            title="工程流程"
-            description={categoryById.get('workflows')?.summary}
-            meta={countMeta(counts.workflows ?? 0, processes.length, '篇', '精选')}
-            linkHref="/engineering/workflows/"
-            linkLabel="查看全部"
-          />
-          {
-            processes.length > 0 ? (
-              <WorkflowSection processes={processes} dense />
-            ) : (
-              <EmptyState title="流程内容整理中" description="工作流程与开发流程会在整理完成后出现在这里。" />
-            )
-          }
-        </section>
+        {domains.map((domain) => {
+          const highlights = highlightsOf(domain.id);
+          const total = counts[domain.id] ?? 0;
 
-        <section class="container engineering-section" id="models">
-          <SectionHeading
-            kicker={categoryById.get('models')?.nameEn}
-            title="工程模型"
-            description={categoryById.get('models')?.summary}
-            meta={countMeta(counts.models ?? 0, models.length, '篇', '精选')}
-            linkHref="/engineering/models/"
-            linkLabel="查看全部"
-          />
-          {
-            models.length > 0 ? (
-              <ModelCollection models={models} />
-            ) : (
-              <EmptyState title="模型整理中" description="工程模型会在整理完成后出现在这里。" />
-            )
-          }
-        </section>
-
-        <section class="container engineering-section" id="practices">
-          <SectionHeading
-            kicker={categoryById.get('practices')?.nameEn}
-            title="实践方法"
-            description={categoryById.get('practices')?.summary}
-            meta={countMeta(counts.practices ?? 0, practices.length, '篇', '精选')}
-            linkHref="/engineering/practices/"
-            linkLabel="查看全部"
-          />
-          {
-            practices.length > 0 ? (
-              <EngineeringDocList items={practices} />
-            ) : (
-              <EmptyState title="实践方法整理中" description="可复用的实践方法会在整理完成后出现在这里。" />
-            )
-          }
-        </section>
-
-        <section class="container engineering-section" id="standards">
-          <SectionHeading
-            kicker={categoryById.get('standards')?.nameEn}
-            title="技术架构与规范"
-            description={categoryById.get('standards')?.summary}
-            meta={countMeta(counts.standards ?? 0, standards.length, '篇', '精选')}
-            linkHref="/engineering/standards/"
-            linkLabel="查看全部"
-          />
-          {
-            standards.length > 0 ? (
-              <EngineeringDocList items={standards} />
-            ) : (
-              <EmptyState title="技术规范整理中" description="系统架构、数据与开发规范会在整理完成后出现在这里。" />
-            )
-          }
-        </section>
+          return (
+            <section class="container engineering-section" id={domain.id}>
+              <SectionHeading
+                kicker={domain.nameEn}
+                title={domain.nameZh}
+                description={domain.summary}
+                meta={countMeta(total, highlights.length, '篇', '精选')}
+                linkHref={domain.href}
+                linkLabel="查看全部"
+              />
+              {highlights.length > 0 ? (
+                <EngineeringDocList items={highlights} />
+              ) : (
+                <EmptyState
+                  title={`${domain.nameZh}内容整理中`}
+                  description="该领域的方法与规范会在内容发布后显示在这里。"
+                  linkHref={domain.href}
+                  linkLabel="进入该领域"
+                />
+              )}
+            </section>
+          );
+        })}
 
         <section class="container engineering-section" id="updates">
           <SectionHeading
@@ -214,9 +143,14 @@ const description = '工程流程、工程模型、实践方法与技术架构�
           />
           {
             recentUpdates.length > 0 ? (
-              <EngineeringUpdates updates={recentUpdates} categoryNames={categoryNames} />
+              <EngineeringUpdates updates={recentUpdates} domainNames={Object.fromEntries(domains.map((d) => [d.id, d.nameZh]))} />
             ) : (
-              <EmptyState title="暂无工程动态" description="工程内容发生更新后，会在这里按时间记录。" />
+              <EmptyState
+                title="暂无内容变更"
+                description="工程内容发生新增或修订后，会在这里按时间记录。"
+                linkHref="/engineering/updates/"
+                linkLabel="查看变更记录"
+              />
             )
           }
         </section>
@@ -225,7 +159,7 @@ const description = '工程流程、工程模型、实践方法与技术架构�
       <section class="container engineering-section">
         <EmptyState
           title="工程内容尚未接入"
-          description="数据仓库提供 engineering/index.md 清单后，这里会自动展示工程体系与精选内容。"
+          description="数据仓库提供 engineering/index.md 清单后，这里会自动展示工程领域与精选内容。"
           linkHref="/projects/"
           linkLabel="先看项目"
         />
@@ -239,11 +173,9 @@ const description = '工程流程、工程模型、实践方法与技术架构�
     padding-block: var(--space-10) 0;
   }
 
-  /* 统计条：数字等宽加重，标签弱化 */
   .engineering-facts {
     display: flex;
     flex-wrap: wrap;
-    /* 三项共用一条基线：否则较矮的「最近更新」会贴在盒子顶部，与前两项错位 */
     align-items: baseline;
     gap: var(--space-2) var(--space-8);
     margin: 0;
@@ -265,7 +197,6 @@ const description = '工程流程、工程模型、实践方法与技术架构�
     font-variant-numeric: tabular-nums;
   }
 
-  /* 日期比计数更长，缩小一号并保持等宽，避免抢走前两项的视觉重量 */
   .engineering-facts__value--date {
     font-size: var(--font-size-base);
   }

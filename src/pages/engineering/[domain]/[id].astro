@@ -5,7 +5,7 @@ import {
   getEngineeringDocument,
   loadSiteData,
 } from '../../../lib/data-source';
-import { findEngineeringCategory, sortByOrder, stripLeadingTitle } from '../../../lib/engineering';
+import { findEngineeringDomain, sortByOrder, stripLeadingTitle } from '../../../lib/engineering';
 import { renderMarkdown } from '../../../lib/markdown';
 import EngineeringDetail from '../../../components/engineering/EngineeringDetail.astro';
 
@@ -16,31 +16,32 @@ export async function getStaticPaths() {
     return [];
   }
 
+  // 0 文章时返回空数组，Astro 不生成任何详情页，不会报错。
   return engineering.items.map((item) => ({
-    params: { category: item.category, slug: item.id },
+    params: { domain: item.domain, id: item.id },
   }));
 }
 
-const { category: categoryId, slug } = Astro.params;
+const { domain: domainId, id } = Astro.params;
 
-if (!categoryId || !slug) {
+if (!domainId || !id) {
   throw new Error('缺少工程内容路径');
 }
 
 const [data, document] = await Promise.all([
   loadSiteData(),
-  getEngineeringDocument(categoryId, slug),
+  getEngineeringDocument(domainId, id),
 ]);
 
 const engineering = data.engineering;
-const category = findEngineeringCategory(engineering?.index, document.item.category);
+const domain = findEngineeringDomain(engineering?.index, document.item.domain);
 const siblings = sortByOrder(
-  engineering?.items.filter((item) => item.category === document.item.category) ?? [],
+  engineering?.items.filter((item) => item.domain === document.item.domain) ?? [],
 );
 
-/* 侧栏分类导航：让读者不必退回工程首页就能在四个分类之间跳转 */
-const categories = [...(engineering?.index.categories ?? [])].sort(
-  (left, right) => left.order - right.order || left.id.localeCompare(right.id),
+/* 侧栏领域导航：按数据配置的字符串 order 排序 */
+const domains = [...(engineering?.index.domains ?? [])].sort(
+  (left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id),
 );
 
 /* 同类内容按 order 排序后定位当前项，得到上一篇与下一篇 */
@@ -50,7 +51,7 @@ const nextItem =
   currentIndex !== -1 && currentIndex < siblings.length - 1 ? siblings[currentIndex + 1] : undefined;
 
 const toPagerLink = (item: typeof prevItem) =>
-  item ? { href: `/engineering/${item.category}/${item.id}/`, title: item.title } : undefined;
+  item ? { href: `/engineering/${item.domain}/${item.id}/`, title: item.title } : undefined;
 
 /* 正文首行的一级标题与页头标题重复，去掉后避免出现两个 h1 */
 const { html, headings } = await renderMarkdown(
@@ -66,8 +67,8 @@ const description = document.item.summary;
 <PageLayout title={title} description={description}>
   <EngineeringDetail
     item={document.item}
-    category={category}
-    categories={categories}
+    domain={domain}
+    domains={domains}
     html={html}
     headings={headings}
     siblings={siblings}

@@ -422,40 +422,48 @@ function parseProjectSlugs(body: string, path: string): ProjectsIndex {
   };
 }
 
-/** 工程清单表格行：`分类/id` 即一条内容，同分类内的行序即 order。 */
+/** 工程清单表格行：`领域/二级/[三级]/id` 即一条内容，同领域内的行序即 order。 */
 interface EngineeringRow {
-  category: string;
+  /** 完整路径（不含 .md），如 `software-design/architecture/standards/content` */
+  path: string;
+  /** 一级领域 id（路径首段） */
+  domain: string;
+  /** 二级 / 三级领域（路径中间段），仅用于展示 */
+  topics: string[];
+  /** 内容 id（路径末段） */
   id: string;
 }
 
 /**
  * 从工程清单 md 的正文表格解析内容名单。
- * 格式与项目清单一致：反引号包裹的「分类/id」是唯一解析目标，行序即展示顺序。
+ *
+ * 反引号包裹的 2~4 段英文 slug 路径是唯一解析目标，行序即展示顺序。
+ * 表格允许 0 行：此时工程模块只有领域骨架，页面显示友好空状态。
  */
 function parseEngineeringRows(body: string, path: string): EngineeringRow[] {
   const rows: EngineeringRow[] = [];
 
   for (const line of body.split(/\r?\n/)) {
-    const match = line.match(/^\|\s*\d+\s*\|\s*`([a-z0-9-]+)\/([a-z0-9-]+)`\s*\|/);
-    if (match?.[1] && match[2]) {
-      rows.push({ category: match[1], id: match[2] });
+    const match = line.match(/^\|\s*\d+\s*\|\s*`([a-z0-9-]+(?:\/[a-z0-9-]+){1,3})`\s*\|/);
+    if (match?.[1]) {
+      const segments = match[1].split('/');
+      rows.push({
+        path: match[1],
+        domain: segments[0] ?? '',
+        topics: segments.slice(1, -1),
+        id: segments[segments.length - 1] ?? '',
+      });
     }
-  }
-
-  if (rows.length === 0) {
-    throw new DataSourceError(path, 'items', 'V-21', '工程清单表格中没有找到任何内容条目');
   }
 
   const seen = new Set<string>();
 
   rows.forEach((row, position) => {
-    const key = `${row.category}/${row.id}`;
-
-    if (seen.has(key)) {
-      throw new DataSourceError(path, `items.${position}`, 'V-21', `工程清单中存在重复条目：${key}`);
+    if (seen.has(row.path)) {
+      throw new DataSourceError(path, `items.${position}`, 'V-21', `工程清单中存在重复条目：${row.path}`);
     }
 
-    seen.add(key);
+    seen.add(row.path);
   });
 
   return rows;
@@ -464,9 +472,9 @@ function parseEngineeringRows(body: string, path: string): EngineeringRow[] {
 /**
  * 读取工程清单与各篇内容 md，派生出工程数据。
  *
- * 清单 frontmatter 提供分类配置与简介，正文表格登记发布名单；
+ * 清单 frontmatter 提供领域配置与简介，正文表格登记发布名单（允许 0 行）；
  * 每篇内容的元数据来自其自身 frontmatter，title 取正文 h1，
- * order 取同分类内的清单行序，最后经 engineeringIndexSchema 统一校验。
+ * order 取同领域内的清单行序，最后经 engineeringIndexSchema 统一校验。
  */
 async function loadEngineeringData(raw: string): Promise<EngineeringData> {
   const path = '/engineering/index.md';
@@ -474,15 +482,15 @@ async function loadEngineeringData(raw: string): Promise<EngineeringData> {
   const manifest = parseContract(engineeringIndexMdSchema, parsed.data, path, 'V-20');
   const rows = parseEngineeringRows(parsed.body, path);
 
-  // 同分类内按行序编号；编号在首个 await 之前完成，不受并发影响。
+  // 同领域内按行序编号；编号在首个 await 之前完成，不受并发影响。
   const counters = new Map<string, number>();
 
   const loaded = await Promise.all(
     rows.map(async (row) => {
-      const order = (counters.get(row.category) ?? 0) + 1;
-      counters.set(row.category, order);
+      const order = (counters.get(row.domain) ?? 0) + 1;
+      counters.set(row.domain, order);
 
-      const filePath = `/engineering/${row.category}/${row.id}.md`;
+      const filePath = `/engineering/${row.path}.md`;
       const rawDoc = await fetchTextRaw(filePath);
 
       if (rawDoc === MISSING) {
@@ -490,7 +498,7 @@ async function loadEngineeringData(raw: string): Promise<EngineeringData> {
           filePath,
           'file',
           'ENG-02',
-          `${filePath} 不存在（404）；请检查 engineering/index.md 的登记与文件名是否一致`,
+          `${filePath} 不存在（404）；请检查 engineering/index.md 的登记与文件路径是否一致`,
         );
       }
 
@@ -501,14 +509,13 @@ async function loadEngineeringData(raw: string): Promise<EngineeringData> {
         item: {
           id: row.id,
           title: parsedDoc.heading ?? row.id,
-          category: row.category,
+          domain: row.domain,
           summary: meta.summary ?? deriveSummary(parsedDoc.body),
-          path: `${row.category}/${row.id}.md`,
+          path: `${row.path}.md`,
           status: 'published' as const,
           order,
           scope: meta.scope,
-          steps: meta.steps.map((step) => ({ title: step })),
-          highlights: meta.highlights,
+          topics: row.topics,
           changes: meta.changes,
         },
         body: parsedDoc.body,
@@ -516,20 +523,20 @@ async function loadEngineeringData(raw: string): Promise<EngineeringData> {
     }),
   );
 
-  // 清单 + 内容组装后走完整工程契约校验（分类齐全、id / order 唯一、变更升序等）。
+  // 清单 + 内容组装后走完整工程契约校验（领域齐全、id / order 唯一、变更升序等）。
   const index = parseContract(
     engineeringIndexSchema,
     {
       schemaVersion: manifest.schemaVersion,
       intro: manifest.intro,
-      categories: manifest.categories,
+      domains: manifest.domains,
       items: loaded.map((entry) => entry.item),
     },
     path,
     'V-02',
   );
 
-  // 每篇正文的通用契约：一级标题、站内链接、要点一致性与通用性约束。
+  // 每篇正文的通用契约：一级标题、站内链接与通用性约束。
   const bodies = loaded.map((entry) => entry.body);
 
   await Promise.all(
@@ -880,20 +887,20 @@ export async function getEngineering(): Promise<EngineeringData | null> {
 
 /** 返回指定工程内容的元信息与 Markdown 正文；只允许读取 published 内容。 */
 export async function getEngineeringDocument(
-  category: string,
+  domain: string,
   id: string,
 ): Promise<{ item: EngineeringItem; body: string }> {
   const engineering = await getEngineering();
   const item = engineering?.items.find(
-    (candidate) => candidate.category === category && candidate.id === id,
+    (candidate) => candidate.domain === domain && candidate.id === id,
   );
 
   if (!item) {
     throw new DataSourceError(
-      `/engineering/${category}/${id}`,
+      `/engineering/${domain}/${id}`,
       'id',
       'ENG-01',
-      `工程内容 ${category}/${id} 不存在或不是 published 状态`,
+      `工程内容 ${domain}/${id} 不存在或不是 published 状态`,
     );
   }
 

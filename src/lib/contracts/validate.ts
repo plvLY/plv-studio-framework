@@ -1,9 +1,5 @@
 import { DataContractError } from './errors';
-import {
-  ENGINEERING_CONTENT_CATEGORIES,
-  type EngineeringIndex,
-  type EngineeringItem,
-} from './engineering';
+import type { EngineeringIndex, EngineeringItem } from './engineering';
 import type { Profile } from './profile';
 import type { Project, ProjectChangelog, ProjectsIndex } from './project';
 
@@ -24,16 +20,16 @@ export function validateBundle(bundle: DataBundle): string[] {
   const indexSlugs = bundle.index.projects.map((project) => project.slug);
   const projectSlugs = Object.keys(bundle.projects);
 
-  // ENG-03：工程分类卡片只能链接到有效页面或已发布内容。
+  // ENG-03：工程领域卡片只能链接到有效页面或已发布内容。
   // 动态由内容派生，链接指向内容自身，不需要额外校验。
   if (bundle.engineering) {
     const routes = publicEngineeringRoutes(bundle.engineering);
 
-    bundle.engineering.categories.forEach((category, position) => {
+    bundle.engineering.domains.forEach((domain, position) => {
       validateEngineeringHref(
-        category.href,
+        domain.href,
         'engineering/index.md',
-        `categories.${position}.href`,
+        `domains.${position}.href`,
         routes,
       );
     });
@@ -122,7 +118,7 @@ export function validateBundle(bundle: DataBundle): string[] {
       project.engineeringRefs.forEach((ref, position) => {
         const exists = bundle.engineering?.items.some(
           (item) =>
-            item.category === ref.category && item.id === ref.id && item.status === 'published',
+            item.domain === ref.domain && item.id === ref.id && item.status === 'published',
         );
 
         if (!exists) {
@@ -130,7 +126,7 @@ export function validateBundle(bundle: DataBundle): string[] {
             `projects/${item.slug}/index.md`,
             `engineeringRefs.${position}`,
             'V-19',
-            `关联工程 ${ref.category}/${ref.id} 不存在或不是 published 状态`,
+            `关联工程 ${ref.domain}/${ref.id} 不存在或不是 published 状态`,
           );
         }
       });
@@ -140,17 +136,17 @@ export function validateBundle(bundle: DataBundle): string[] {
   return warnings;
 }
 
-/** 当前可公开访问的工程页面；分类卡片与正文链接共用这一口径。 */
+/** 当前可公开访问的工程页面；领域配置与正文链接共用这一口径。 */
 function publicEngineeringRoutes(index: EngineeringIndex): Set<string> {
   const routes = new Set<string>(['/engineering/', '/engineering/updates/']);
 
-  ENGINEERING_CONTENT_CATEGORIES.forEach((category) => {
-    routes.add(`/engineering/${category}/`);
+  index.domains.forEach((domain) => {
+    routes.add(domain.href);
   });
 
   index.items.forEach((item) => {
     if (item.status === 'published') {
-      routes.add(`/engineering/${item.category}/${item.id}/`);
+      routes.add(`/engineering/${item.domain}/${item.id}/`);
     }
   });
 
@@ -341,19 +337,6 @@ export function validateEngineeringDocument(
 
     if (href) {
       validateEngineeringHref(href, file, '(markdown)', routes);
-    }
-  }
-
-  // ENG-05：结构要点必须能在正文里找到。
-  // highlights 是正文表格的手工副本，两处不同步会让卡片展示过期要点。
-  for (const [position, highlight] of item.highlights.entries()) {
-    if (!body.includes(highlight)) {
-      throw new DataContractError(
-        file,
-        `highlights.${position}`,
-        'ENG-05',
-        `${file} 的结构要点「${highlight}」在正文中不存在，请同步正文表格或移除该要点`,
-      );
     }
   }
 

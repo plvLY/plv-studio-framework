@@ -87,8 +87,9 @@ export function deriveCurrentStage(project: Project): CurrentStage | null {
 }
 
 /**
- * 项目最近更新：取 project.updatedAt、最新动态日期、最新公开文档日期三者最大值。
- * 首页、列表页、详情页共用同一口径。
+ * 项目最近更新：取 project.updatedAt、最新动态日期、最新公开文档修订日期三者最大值。
+ * 文档修订日期取 changes 末条（回退到 date），让「改正文 + 记一条 changes」能更新最近时间。
+ * 首页、列表页、详情页、sitemap 共用同一口径。
  */
 export function deriveRecentUpdate(
   project: Project,
@@ -104,8 +105,9 @@ export function deriveRecentUpdate(
   });
 
   documents.forEach((document) => {
-    if (document.date > latest) {
-      latest = document.date;
+    const revisedAt = document.changes?.at(-1)?.date ?? document.date;
+    if (revisedAt > latest) {
+      latest = revisedAt;
     }
   });
 

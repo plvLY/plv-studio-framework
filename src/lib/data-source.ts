@@ -668,7 +668,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       const stages = expandProjectStages(writtenStages);
 
       // updatedAt 由项目动态的最新日期派生，不再手填；
-      // 文档的 changes 日期在 deriveRecentUpdate 中合并，页面显示的最新时间更完整。
+      // 文档的 changes 末条日期在 deriveRecentUpdate 中合并，页面显示的最近更新更完整。
       const latestChangelog = mdChangelog.map((entry) => entry.date).sort().at(-1);
       const updatedAt = latestChangelog ?? md.startedAt;
 

@@ -58,6 +58,11 @@ const nextDoc =
 
 const stageLabel = stageNameOf(document.meta.stage);
 
+/** 最近更新取 changes 末条日期，回退到文档 date；changes 按日期升序写入。 */
+const allChanges = document.meta.changes ?? [];
+const changes = [...allChanges].reverse();
+const latestUpdate = allChanges.at(-1)?.date ?? document.meta.date;
+
 const title = `${document.meta.title} — ${project.title}`;
 const description = document.meta.summary ?? `${project.title} 设计文档`;
 ---
@@ -76,11 +81,27 @@ const description = document.meta.summary ?? `${project.title} 设计文档`;
 
     <div class="doc-header__meta">
       <span class="doc-header__stage">{stageLabel}</span>
-      <time datetime={document.meta.date}>{document.meta.date}</time>
+      <span>最近更新 <time datetime={latestUpdate}>{latestUpdate}</time></span>
     </div>
   </header>
 
   <MarkdownBody html={html} />
+
+  {
+    changes.length > 0 && (
+      <section class="doc-changes">
+        <p class="doc-changes__label">变更记录</p>
+        <ol class="doc-changes__list">
+          {changes.map((change) => (
+            <li class="doc-changes__item">
+              <time datetime={change.date}>{change.date}</time>
+              <span class="doc-changes__note">{change.note}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
 
   <DocPager
     prev={prevDoc ? { href: `/projects/${slug}/docs/${prevDoc.id}/`, title: prevDoc.title } : undefined}
@@ -94,7 +115,7 @@ const description = document.meta.summary ?? `${project.title} 设计文档`;
     <a class="doc-aside__work" href={`/projects/${slug}/`}>{project.title}</a>
     <p class="doc-aside__meta">{stageLabel}</p>
     <p class="doc-aside__meta">
-      日期 <time datetime={document.meta.date}>{document.meta.date}</time>
+      首次发布 <time datetime={document.meta.date}>{document.meta.date}</time>
     </p>
 
     <p class="doc-aside__label doc-aside__label--spaced">同项目文档</p>
@@ -159,6 +180,57 @@ const description = document.meta.summary ?? `${project.title} 设计文档`;
     border: var(--border-width) solid var(--color-brand);
     border-radius: var(--radius-xs);
     color: var(--color-brand);
+  }
+
+  /* 本篇变更记录：与工程详情页同款视觉，正文读完就地看历史 */
+  .doc-changes {
+    margin-top: var(--space-10);
+    padding-top: var(--space-6);
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .doc-changes__label {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.08em;
+  }
+
+  .doc-changes__list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .doc-changes__item {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
+    font-size: var(--font-size-sm);
+  }
+
+  .doc-changes__item time {
+    color: var(--color-text-tertiary);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .doc-changes__note {
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 47.999rem) {
+    .doc-changes__item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
   }
 
   .doc-aside {

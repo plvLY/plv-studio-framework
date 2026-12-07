@@ -384,14 +384,17 @@ function deriveSummary(body: string): string {
 
 /** 把 md frontmatter 的动态条目转为对外的 changelog 条目。 */
 function deriveChangelogEntries(entries: ProjectMd['changelog']): ChangelogEntry[] {
-  return entries.map((entry, index) => ({
-    id: `${entry.date}-${index + 1}`,
-    date: entry.date,
-    title: entry.title,
-    type: entry.type,
-    note: entry.note,
-    version: entry.version ?? null,
-  }));
+  return entries
+    .map((entry, index) => ({
+      id: `${entry.date}-${index + 1}`,
+      date: entry.date,
+      title: entry.title,
+      type: entry.type,
+      note: entry.note,
+      version: entry.version ?? null,
+    }))
+    // 与工程动态口径一致：按日期倒序；同一天保持原书写顺序（id 含原行号）。
+    .sort((left, right) => right.date.localeCompare(left.date) || left.id.localeCompare(right.id));
 }
 
 /**

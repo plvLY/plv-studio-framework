@@ -1,12 +1,11 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import { getDataUrl, loadSiteData } from '../../lib/data-source';
-import { deriveActiveProjects, deriveProjectStats, deriveProjectUpdates } from '../../lib/derive';
+import { deriveActiveProjects, deriveProjectStats } from '../../lib/derive';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import ActiveProjectCard from '../../components/projects/ActiveProjectCard.astro';
 import ActiveProjectsEmpty from '../../components/projects/ActiveProjectsEmpty.astro';
 import ProjectCollection from '../../components/projects/ProjectCollection.astro';
-import ProjectUpdates from '../../components/projects/ProjectUpdates.astro';
 import SectionHeading from '../../components/ui/SectionHeading.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
 
@@ -24,7 +23,6 @@ const documentsBySlug = Object.fromEntries(
 );
 
 const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
-const updates = deriveProjectUpdates(data.changelogs, data.projects, 3);
 const stats = deriveProjectStats(projects);
 const studioName = data.profile.brand.studioName;
 
@@ -99,18 +97,7 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
     }
   </section>
 
-  {
-    updates.length > 0 && (
-      <section class="container projects-section" id="updates" data-reveal>
-        <SectionHeading
-          title="项目动态"
-          description="最近发生的变化，按真实日期倒序排列。"
-        />
-        <ProjectUpdates updates={updates} />
-      </section>
-    )
-  }
-</PageLayout>
+  </PageLayout>
 
 <style>
   .projects-intro {

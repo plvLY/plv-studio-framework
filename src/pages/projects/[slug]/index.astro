@@ -224,13 +224,26 @@ const description = project.summary;
 
   .project-aside {
     position: sticky;
-    top: var(--space-8);
+    /* 与站内一致的吸附位置：留出固定 header 的高度，避免侧栏被顶栏遮住 */
+    top: calc(var(--header-height) + var(--space-4));
+    /* 目录项较多时，让整个侧栏在视口内滚动，而不是撑破屏幕 */
+    max-height: calc(100vh - var(--header-height) - var(--space-8));
+    overflow-y: auto;
     display: grid;
+    align-content: start;
     gap: var(--space-6);
     padding: var(--space-5);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-raised);
+  }
+
+  /* 目录与开始时间同处一个 sticky 容器：取消目录自身的 sticky，
+     否则两层吸附互相挤压，滚动时开始时间会贴上目录甚至重叠 */
+  .project-aside :global(.doc-toc) {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .project-aside__facts {
@@ -269,6 +282,8 @@ const description = project.summary;
 
     .project-aside {
       position: static;
+      max-height: none;
+      overflow-y: visible;
     }
   }
 </style>

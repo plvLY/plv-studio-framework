@@ -7,7 +7,6 @@ interface Props {
 
 const { profile } = Astro.props;
 const year = new Date().getFullYear();
-const isExternal = (url: string) => url.startsWith('https://');
 ---
 
 <footer class="site-footer">
@@ -28,21 +27,9 @@ const isExternal = (url: string) => url.startsWith('https://');
 
     <div class="site-footer__meta">
       <p class="site-footer__credit">由吖飘创建</p>
-      <ul class="site-footer__social">
-        {
-          profile.social.map((link) => (
-            <li>
-              <a
-                href={link.url}
-                target={isExternal(link.url) ? '_blank' : undefined}
-                rel={isExternal(link.url) ? 'noopener noreferrer' : undefined}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
+      <a class="site-footer__email" href={`mailto:${profile.author.email}`}>
+        {profile.author.email}
+      </a>
       <p class="site-footer__copyright">© {year} {profile.brand.studioName}</p>
     </div>
   </div>
@@ -108,22 +95,14 @@ const isExternal = (url: string) => url.startsWith('https://');
     margin: 0;
   }
 
-  .site-footer__social {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .site-footer__social a {
+  .site-footer__email {
     color: var(--color-text-secondary);
+    font-family: var(--font-family-mono);
     text-decoration: none;
   }
 
-  .site-footer__social a:hover {
-    color: var(--color-text-primary);
+  .site-footer__email:hover {
+    color: var(--color-brand);
     text-decoration: underline;
   }
 

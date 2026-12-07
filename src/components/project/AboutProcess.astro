@@ -2,78 +2,168 @@
 import { STAGES } from '../../lib/constants';
 import IndexBadge from '../ui/IndexBadge.astro';
 
-const goals = [
-  '明确品牌、目标用户与首版范围，把问题写成可验证的条目。',
-  '确定信息架构、视觉规范、交互细节与技术方案，记录关键取舍。',
-  '按任务清单小步实现，持续做类型检查与构建校验。',
-  '检查响应式、可访问性、链接与静态资源，修复发现的问题。',
-  '完成部署配置、发布与回滚演练，明确交付形态。',
-  '根据真实使用情况维护内容与迭代计划。',
+/**
+ * 研发推进流程（V2.1 口径）：两层结构。
+ * 第一层「日常推进」适用于任何一件工作，第二层「项目推进」在其上叠加阶段产出物。
+ * 阶段名称以契约 STAGES 为唯一来源，组件内不重复维护。
+ */
+
+/** 第一层：日常推进的四个环节，取自《研发推进流程》。 */
+const dailySteps = [
+  {
+    name: '目标与需求确认',
+    note: '说清要解决什么问题、交付边界在哪里、用什么标准判断完成。',
+  },
+  {
+    name: '任务拆解与规划',
+    note: '拆成可独立验收的小任务，标出依赖与优先级。',
+  },
+  {
+    name: '执行与过程管理',
+    note: '保持状态可追溯、范围可控，关键决策留下原因。',
+  },
+  {
+    name: '成果检查与复盘',
+    note: '对照验收标准逐项检查，把可复用的结论沉淀下来。',
+  },
 ];
 
+/** 第二层：项目推进各阶段的产出物，顺序与 STAGES 一一对应。 */
 const deliverables = [
-  '产品规划文档、需求分析、数据契约与验收标准',
-  'UI 设计文档、设计 Token 与系统架构方案',
-  '可运行代码、提交记录与构建产物',
-  '测试记录、问题清单与修复结果',
-  '线上站点、发布记录与回滚方案',
-  '发布日志、内容更新与下一步计划',
+  '需求说明、目标、范围与验收标准',
+  '技术方案、系统结构说明与关键决策记录',
+  '可运行的功能与对应代码',
+  '验证记录与问题清单',
+  '交付版本、交付入口与验收确认',
+  '运行记录与改进项（按项目实际需要启用）',
 ];
 
 const stages = STAGES.map((stage, index) => ({
   ...stage,
   index: index + 1,
-  goal: goals[index],
   deliverable: deliverables[index],
 }));
 ---
 
-<ol class="about-process">
-  {
-    stages.map((stage) => (
-      <li class="about-process__item">
-        <IndexBadge value={stage.index} tone="soft" />
+<div class="about-process">
+  <section class="about-process__layer">
+    <header class="about-process__layer-head">
+      <p class="about-process__layer-kicker">第一层 · 日常推进</p>
+      <h3 class="about-process__layer-title">一件事怎么做完</h3>
+      <p class="about-process__layer-note">任何工作都适用，无论大小。</p>
+    </header>
+    <ol class="about-process__daily">
+      {
+        dailySteps.map((step, index) => (
+          <li class="about-process__daily-item">
+            <IndexBadge value={index + 1} tone="soft" />
+            <div class="about-process__daily-body">
+              <p class="about-process__step-name">{step.name}</p>
+              <p class="about-process__step-note">{step.note}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
 
-        <p class="about-process__name">{stage.name}</p>
-
-        <dl class="about-process__body">
-          <div>
-            <dt>目标</dt>
-            <dd>{stage.goal}</dd>
-          </div>
-          <div>
-            <dt>交付物</dt>
-            <dd>{stage.deliverable}</dd>
-          </div>
-        </dl>
-      </li>
-    ))
-  }
-</ol>
+  <section class="about-process__layer">
+    <header class="about-process__layer-head">
+      <p class="about-process__layer-kicker">第二层 · 项目推进</p>
+      <h3 class="about-process__layer-title">一个项目怎么走完</h3>
+      <p class="about-process__layer-note">在日常推进之上，叠加每个阶段的产出物。</p>
+    </header>
+    <ol class="about-process__stages">
+      {
+        stages.map((stage) => (
+          <li class="about-process__stage">
+            <IndexBadge value={stage.index} tone="soft" />
+            <p class="about-process__step-name">{stage.name}</p>
+            <p class="about-process__step-note">{stage.deliverable}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</div>
 
 <style>
   .about-process {
     display: grid;
+    gap: var(--space-10);
+  }
+
+  .about-process__layer-head {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-5);
+  }
+
+  .about-process__layer-kicker {
+    margin: 0;
+    color: var(--color-brand);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.06em;
+  }
+
+  .about-process__layer-title {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .about-process__layer-note {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+  }
+
+  .about-process__daily,
+  .about-process__stages {
+    display: grid;
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  /* 编号 | 阶段名 | 目标与交付物，三列固定节奏 */
-  .about-process__item {
+  /* 两层都用两列，保持一致的阅读节奏 */
+  .about-process__daily,
+  .about-process__stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .about-process__daily-item {
     display: grid;
-    grid-template-columns: 22px 190px minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr);
     align-items: start;
-    gap: var(--space-3) var(--space-6);
-    padding: var(--space-6) 0;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+
+  .about-process__stage {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-areas:
+      'badge name'
+      '. note';
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
     border-bottom: var(--border-width) solid var(--color-border);
   }
 
-  .about-process__item:first-child {
-    border-top: var(--border-width) solid var(--color-border);
+  .about-process__stage > :first-child {
+    grid-area: badge;
   }
 
-  .about-process__name {
+  .about-process__step-name {
     margin: 0;
     color: var(--color-text-primary);
     font-size: var(--font-size-base);
@@ -81,53 +171,35 @@ const stages = STAGES.map((stage, index) => ({
     line-height: 1.5;
   }
 
-  .about-process__body {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
+  .about-process__stage .about-process__step-name {
+    grid-area: name;
   }
 
-  .about-process__body div {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    gap: var(--space-3);
+  .about-process__stage .about-process__step-note {
+    grid-area: note;
   }
 
-  .about-process__body dt {
-    color: var(--color-text-tertiary);
-    font-size: var(--font-size-sm);
-    line-height: 1.7;
-  }
-
-  .about-process__body dd {
+  .about-process__step-note {
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
     line-height: 1.7;
   }
 
-  @media (max-width: 63.999rem) {
-    .about-process__item {
-      grid-template-columns: 22px 150px minmax(0, 1fr);
-      gap: var(--space-3) var(--space-5);
-    }
+  .about-process__daily-body {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
   }
 
   @media (max-width: 47.999rem) {
-    .about-process__item {
-      grid-template-columns: 22px minmax(0, 1fr);
-      gap: var(--space-2) var(--space-3);
-      padding: var(--space-4) 0;
+    .about-process {
+      gap: var(--space-8);
     }
 
-    .about-process__body {
-      grid-column: 1 / -1;
-      margin-top: var(--space-1);
-    }
-
-    .about-process__body div {
-      grid-template-columns: 48px minmax(0, 1fr);
-      gap: var(--space-2);
+    .about-process__daily,
+    .about-process__stages {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

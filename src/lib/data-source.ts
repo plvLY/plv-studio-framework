@@ -15,7 +15,6 @@ import {
   projectsIndexMdSchema,
   skillsSchema,
   validateBundle,
-  validateEngineeringDocument,
   type ChangelogEntry,
   type DocumentChange,
   type DocumentMeta,
@@ -539,13 +538,7 @@ async function loadEngineeringData(raw: string): Promise<EngineeringData> {
     'V-02',
   );
 
-  // 每篇正文的通用契约：一级标题、站内链接与通用性约束。
-  const bodies = loaded.map((entry) => entry.body);
-
-  await Promise.all(
-    index.items.map((item, position) => validateEngineeringDocument(index, item, bodies[position] ?? '')),
-  );
-
+  // 工程正文结构自由：只校验清单与 frontmatter，不校验正文格式。
   return {
     index,
     // 动态由内容自带的变更记录派生，不再单独维护动态文件。
@@ -745,21 +738,8 @@ async function loadSiteDataInternal(): Promise<SiteData> {
     engineering: engineering?.index ?? null,
   });
 
-  // 工程正文也纳入 validate:data，避免只有构建详情页时才发现缺文或坏链。
-  if (engineering) {
-    await Promise.all(
-      engineering.items.map(async (item) => {
-        const path = `/engineering/${item.path}`;
-        const raw = await fetchTextRaw(path);
-
-        if (raw === MISSING) {
-          throw new DataSourceError(path, 'path', 'ENG-02', `${path} 不存在（404）`);
-        }
-
-        validateEngineeringDocument(engineering.index, item, stripFrontmatter(raw));
-      }),
-    );
-  }
+  // 工程内容在 loadEngineeringData 阶段已按清单读取并校验文件存在（ENG-02）；
+  // 正文结构自由，此处不再做格式校验。
 
   const documents: Record<string, LoadedDocument[]> = {};
 

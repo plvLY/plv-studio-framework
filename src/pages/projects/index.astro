@@ -45,7 +45,7 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
           <dd class="projects-stats__value">{pad(stats.total)}</dd>
         </div>
         <div class="projects-stats__item">
-          <dt class="projects-stats__label">正在开发</dt>
+          <dt class="projects-stats__label">在研</dt>
           <dd class="projects-stats__value">{pad(stats.developing)}</dd>
         </div>
         <div class="projects-stats__item">
@@ -58,8 +58,8 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
 
   <section class="container projects-section projects-section--first" id="active" data-reveal>
     <SectionHeading
-      title="正在开发"
-      description="完整展示开发中的项目：封面、技术栈、阶段进度与最近一次更新。"
+      title="在研项目"
+      description="规划中、开发中与验证中的项目：封面、技术栈、阶段进度与最近一次更新。"
     />
     {
       activeList.length > 0 ? (

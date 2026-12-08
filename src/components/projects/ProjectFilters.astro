@@ -8,10 +8,10 @@ interface Props {
 
 const { types = [] } = Astro.props;
 
-// 状态筛选按分组匹配：「持续迭代」同时属于「已交付」。
+// 状态筛选按分组匹配：规划中/开发中/验证中同属「在研」，持续迭代同属「已交付」。
 const statusGroups = [
   { value: 'all', label: '全部' },
-  { value: 'developing', label: '开发中' },
+  { value: 'developing', label: '在研' },
   { value: 'delivered', label: '已交付' },
   { value: 'iterating', label: '持续迭代' },
   { value: 'archived', label: '已归档' },

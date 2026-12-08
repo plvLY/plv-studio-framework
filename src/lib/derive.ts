@@ -173,7 +173,7 @@ export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
 
     stats.total += 1;
 
-    if (project.status === 'developing' || project.status === 'verifying') {
+    if (isActiveProjectStatus(project.status)) {
       stats.developing += 1;
       return;
     }
@@ -197,13 +197,21 @@ export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
 /** 集合筛选分组：状态筛选按分组匹配，而不是按原始状态值。 */
 export type ProjectFilterGroup = 'developing' | 'delivered' | 'iterating' | 'archived';
 
+/**
+ * 是否属于「在研」侧：规划中、开发中、验证中都算尚未交付的项目。
+ * 卡片、统计与筛选共用这一口径，避免规划中项目在筛选里被误归到已交付。
+ */
+export function isActiveProjectStatus(status: Project['status']): boolean {
+  return status === 'planning' || status === 'developing' || status === 'verifying';
+}
+
 /** 项目状态所属的筛选分组；「持续迭代」是「已交付」的子集。 */
 export function filterGroupsOf(status: Project['status']): ProjectFilterGroup[] {
   if (status === 'archived') {
     return ['archived'];
   }
 
-  if (status === 'developing' || status === 'verifying') {
+  if (isActiveProjectStatus(status)) {
     return ['developing'];
   }
 
@@ -219,16 +227,14 @@ export interface ActiveProject {
   journey: Journey;
 }
 
-/** 当前开发项目：developing 与 verifying，按最近更新时间倒序。 */
+/** 在研项目：规划中、开发中、验证中，按最近更新时间倒序。 */
 export function deriveActiveProjects(
   projects: readonly Project[],
   changelogs: Record<string, ProjectChangelog> = {},
   documentsBySlug: DocumentsBySlug = {},
 ): ActiveProject[] {
   return projects
-    .filter(
-      (project) => project.status === 'developing' || project.status === 'verifying',
-    )
+    .filter((project) => isActiveProjectStatus(project.status))
     .map((project) => ({
       project,
       journey: deriveJourney(

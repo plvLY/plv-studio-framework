@@ -173,7 +173,7 @@ export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
 
     stats.total += 1;
 
-    if (isActiveProjectStatus(project.status)) {
+    if (isActiveProjectStatus(project)) {
       stats.developing += 1;
       return;
     }
@@ -194,24 +194,47 @@ export function deriveProjectStats(projects: readonly Project[]): ProjectStats {
   return stats;
 }
 
-/** 集合筛选分组：状态筛选按分组匹配，而不是按原始状态值。 */
-export type ProjectFilterGroup = 'developing' | 'delivered' | 'iterating' | 'archived';
+/**
+ * 展示状态：暂缓项目覆盖生命周期派生状态，统一显示 paused。
+ * 卡片、徽章、筛选共用这一口径，避免各处分别判断 project.paused。
+ */
+export function displayStatusOf(project: Project): Project['status'] | 'paused' {
+  return project.paused ? 'paused' : project.status;
+}
 
 /**
  * 是否属于「在研」侧：规划中、开发中、验证中都算尚未交付的项目。
- * 卡片、统计与筛选共用这一口径，避免规划中项目在筛选里被误归到已交付。
+ * 暂缓项目不算在研；卡片、统计与筛选共用这一口径。
  */
-export function isActiveProjectStatus(status: Project['status']): boolean {
-  return status === 'planning' || status === 'developing' || status === 'verifying';
+export function isActiveProjectStatus(project: Project): boolean {
+  if (project.paused) {
+    return false;
+  }
+
+  return (
+    project.status === 'planning' ||
+    project.status === 'developing' ||
+    project.status === 'verifying'
+  );
 }
 
-/** 项目状态所属的筛选分组；「持续迭代」是「已交付」的子集。 */
-export function filterGroupsOf(status: Project['status']): ProjectFilterGroup[] {
+/** 项目状态所属的筛选分组；暂缓项目单独成组。 */
+export type ProjectFilterGroup = 'developing' | 'delivered' | 'iterating' | 'archived' | 'paused';
+
+/**
+ * 项目展示状态所属的筛选分组。
+ * 传入展示状态（displayStatusOf 的结果），保证筛选与卡片显示一致。
+ */
+export function filterGroupsOf(status: string): ProjectFilterGroup[] {
   if (status === 'archived') {
     return ['archived'];
   }
 
-  if (isActiveProjectStatus(status)) {
+  if (status === 'paused') {
+    return ['paused'];
+  }
+
+  if (status === 'planning' || status === 'developing' || status === 'verifying') {
     return ['developing'];
   }
 
@@ -234,7 +257,7 @@ export function deriveActiveProjects(
   documentsBySlug: DocumentsBySlug = {},
 ): ActiveProject[] {
   return projects
-    .filter((project) => isActiveProjectStatus(project.status))
+    .filter((project) => isActiveProjectStatus(project))
     .map((project) => ({
       project,
       journey: deriveJourney(

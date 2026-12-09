@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import { PROJECT_TYPE_LABELS } from '../../lib/constants';
 import type { Project } from '../../lib/contracts';
-import { filterGroupsOf } from '../../lib/derive';
+import { displayStatusOf, filterGroupsOf } from '../../lib/derive';
 import TechBadge from '../ui/TechBadge.astro';
 import ProjectStatusBadge from './ProjectStatusBadge.astro';
 
@@ -17,6 +17,7 @@ interface Props {
 
 const { project, href, previewUrl, updatedAt } = Astro.props;
 
+const status = displayStatusOf(project);
 const tags = project.techStack.slice(0, 2);
 const extraTags = project.techStack.length - tags.length;
 ---
@@ -24,15 +25,15 @@ const extraTags = project.techStack.length - tags.length;
 <article
   class="grid-card"
   data-project-item
-  data-status={project.status}
-  data-groups={filterGroupsOf(project.status).join(' ')}
+  data-status={status}
+  data-groups={filterGroupsOf(status).join(' ')}
   data-type={project.type}
   data-updated={updatedAt}
   data-title={project.title}
 >
   <div class="grid-card__kicker">
     <span class="grid-card__type">{PROJECT_TYPE_LABELS[project.type]}</span>
-    <ProjectStatusBadge status={project.status} />
+    <ProjectStatusBadge status={status} />
   </div>
 
   <div class="grid-card__media">

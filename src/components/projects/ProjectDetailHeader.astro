@@ -1,6 +1,7 @@
 ---
 import { PROJECT_TYPE_LABELS } from '../../lib/constants';
 import type { Project } from '../../lib/contracts';
+import { displayStatusOf } from '../../lib/derive';
 import TechBadge from '../ui/TechBadge.astro';
 import ProjectStatusBadge from './ProjectStatusBadge.astro';
 
@@ -11,6 +12,7 @@ interface Props {
 }
 
 const { project, recentUpdate, coverUrl } = Astro.props;
+const status = displayStatusOf(project);
 const isExternal = (url: string) => url.startsWith('https://');
 ---
 
@@ -27,7 +29,7 @@ const isExternal = (url: string) => url.startsWith('https://');
     <dl class="detail-header__facts">
       <div>
         <dt>状态</dt>
-        <dd><ProjectStatusBadge status={project.status} /></dd>
+        <dd><ProjectStatusBadge status={status} /></dd>
       </div>
       <div>
         <dt>类型</dt>
@@ -41,7 +43,21 @@ const isExternal = (url: string) => url.startsWith('https://');
         <dt>最近更新</dt>
         <dd><time datetime={recentUpdate}>{recentUpdate}</time></dd>
       </div>
+      {
+        project.paused && (
+          <div>
+            <dt>暂缓时间</dt>
+            <dd><time datetime={project.pausedAt ?? project.startedAt}>{project.pausedAt ?? '未标注'}</time></dd>
+          </div>
+        )
+      }
     </dl>
+
+    {
+      project.paused && project.pauseReason && (
+        <p class="detail-header__pause-note">暂缓原因：{project.pauseReason}</p>
+      )
+    }
 
     <ul class="detail-header__tags" aria-label="技术栈">
       {project.techStack.map((tag) => <li><TechBadge label={tag} /></li>)}
@@ -117,6 +133,14 @@ const isExternal = (url: string) => url.startsWith('https://');
     color: var(--color-text-secondary);
     font-size: var(--font-size-base);
     line-height: var(--line-height-body);
+  }
+
+  .detail-header__pause-note {
+    max-width: 52em;
+    margin: var(--space-3) 0 0;
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
   }
 
   .detail-header__facts {

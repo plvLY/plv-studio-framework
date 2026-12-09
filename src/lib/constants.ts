@@ -11,9 +11,8 @@ import type {
 export { STAGES, STAGE_KEYS, stageNameOf } from './contracts';
 export type { StageKey } from './contracts';
 
-/** 项目状态展示文案。 */
-/** 项目状态展示文案；状态由生命周期派生，此处只负责命名。 */
-export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+/** 项目状态展示文案；状态由生命周期派生，paused 是管理属性覆盖展示。 */
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus | 'paused', string> = {
   planning: '规划中',
   developing: '开发中',
   verifying: '验证中',
@@ -21,6 +20,8 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   operating: '运行中',
   iterating: '持续迭代',
   archived: '已归档',
+  /** 暂缓：管理属性 paused 覆盖展示，不是生命周期派生状态。 */
+  paused: '暂缓',
 };
 
 /** 项目类型展示文案。 */

@@ -226,6 +226,10 @@ export const projectSchema = z
     description: nonEmptyString,
     type: projectTypeSchema,
     status: projectStatusSchema,
+    /** 运行期管理属性：由 md 的 paused 原样带入，供卡片/筛选覆盖展示。 */
+    paused: z.boolean().default(false),
+    pausedAt: dateSchema.optional(),
+    pauseReason: z.string().min(1).optional(),
     featured: z.boolean(),
     techStack: z.array(nonEmptyString).min(1, '至少 1 项技术'),
     tags: z.array(nonEmptyString).default([]),
@@ -410,6 +414,15 @@ export const projectMdSchema = z
     type: projectTypeSchema,
     /** 归档标记：管理属性，与生命周期分离；缺省 false。 */
     archived: z.boolean().default(false),
+    /**
+     * 暂缓标记：管理属性，与生命周期分离；缺省 false。
+     * 暂时阻断、转去开发其他项目时置 true，阶段与日期全部保留，恢复时删除即可。
+     */
+    paused: z.boolean().default(false),
+    /** 暂缓起始日期；paused 为 true 时建议填写。 */
+    pausedAt: dateSchema.optional(),
+    /** 暂缓原因，写给读者看。 */
+    pauseReason: z.string().min(1).optional(),
     featured: z.boolean(),
     techStack: z.array(nonEmptyString).min(1, '至少 1 项技术'),
     summary: nonEmptyString,
@@ -425,6 +438,14 @@ export const projectMdSchema = z
     changelog: z.array(projectChangelogMdEntrySchema).default([]),
   })
   .superRefine((project, ctx) => {
+    if (project.archived && project.paused) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['paused'],
+        message: 'archived 与 paused 不能同时为 true：已归档项目无需暂缓标记',
+      });
+    }
+
     if (project.releasedAt && project.releasedAt < project.startedAt) {
       ctx.addIssue({
         code: 'custom',

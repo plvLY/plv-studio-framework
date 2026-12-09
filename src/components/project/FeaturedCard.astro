@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import type { Project } from '../../lib/contracts';
 import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../../lib/constants';
+import { displayStatusOf } from '../../lib/derive';
 
 interface Props {
   project: Project;
@@ -14,6 +15,7 @@ interface Props {
 const { project, href, coverUrl, variant = 'tile' } = Astro.props;
 
 const code = project.code ?? project.slug.toUpperCase();
+const status = displayStatusOf(project);
 const tags = project.techStack.slice(0, 2);
 ---
 
@@ -37,9 +39,9 @@ const tags = project.techStack.slice(0, 2);
   <div class="featured-card__body">
     <div class="featured-card__meta">
       <span class="featured-card__code">{code}</span>
-      <span class="featured-card__status" data-status={project.status}>
+      <span class="featured-card__status" data-status={status}>
         <span class="featured-card__dot" aria-hidden="true"></span>
-        {PROJECT_STATUS_LABELS[project.status]}
+        {PROJECT_STATUS_LABELS[status]}
       </span>
     </div>
 
@@ -166,17 +168,22 @@ const tags = project.techStack.slice(0, 2);
   }
 
   .featured-card__status[data-status='developing'] .featured-card__dot,
-  .featured-card__status[data-status='validating'] .featured-card__dot {
+  .featured-card__status[data-status='verifying'] .featured-card__dot {
     background: var(--color-warning);
   }
 
   .featured-card__status[data-status='delivered'] .featured-card__dot,
-  .featured-card__status[data-status='running'] .featured-card__dot {
+  .featured-card__status[data-status='operating'] .featured-card__dot {
     background: var(--color-success);
   }
 
   .featured-card__status[data-status='iterating'] .featured-card__dot {
     background: var(--color-brand);
+  }
+
+  .featured-card__status[data-status='paused'] .featured-card__dot {
+    background: transparent;
+    border: var(--border-width) dashed var(--color-warning);
   }
 
   .featured-card__title {

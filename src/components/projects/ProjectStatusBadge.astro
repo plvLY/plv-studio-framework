@@ -3,7 +3,7 @@ import { PROJECT_STATUS_LABELS } from '../../lib/constants';
 import type { ProjectStatus } from '../../lib/contracts';
 
 interface Props {
-  status: ProjectStatus;
+  status: ProjectStatus | 'paused';
 }
 
 const { status } = Astro.props;
@@ -44,12 +44,12 @@ const { status } = Astro.props;
     animation: project-status-pulse 1.6s ease-in-out infinite;
   }
 
-  .project-status[data-status='validating'] {
+  .project-status[data-status='verifying'] {
     color: var(--color-warning);
   }
 
   .project-status[data-status='delivered'],
-  .project-status[data-status='running'] {
+  .project-status[data-status='operating'] {
     color: var(--color-success);
   }
 
@@ -72,6 +72,15 @@ const { status } = Astro.props;
 
   .project-status[data-status='archived'] .project-status__dot {
     border-radius: 2px;
+  }
+
+  .project-status[data-status='paused'] {
+    color: var(--color-warning);
+  }
+
+  .project-status[data-status='paused'] .project-status__dot {
+    background: transparent;
+    border: var(--border-width) dashed currentColor;
   }
 
   @keyframes project-status-pulse {

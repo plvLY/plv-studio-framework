@@ -653,6 +653,9 @@ async function loadSiteDataInternal(): Promise<SiteData> {
         changelog: mdChangelog,
         documents: docIds,
         archived,
+        paused,
+        pausedAt,
+        pauseReason,
         stages: writtenStages,
         ...rest
       } = md;
@@ -666,6 +669,7 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       const updatedAt = latestChangelog ?? md.startedAt;
 
       // 项目状态由生命周期派生，作者不写；archived 是管理属性，优先级最高。
+      // paused 不参与状态派生，只作为管理属性带入，由展示层覆盖为「暂缓」。
       const status = deriveProjectStatus(stages, archived);
 
       // 派生字段：slug 取目录名，title 取正文 h1，其余展示字段由数据层补默认值。
@@ -674,6 +678,9 @@ async function loadSiteDataInternal(): Promise<SiteData> {
       const derived = {
         schemaVersion: SCHEMA_VERSION,
         status,
+        paused,
+        pausedAt,
+        pauseReason,
         slug: item.slug,
         title,
         summary: rest.summary,

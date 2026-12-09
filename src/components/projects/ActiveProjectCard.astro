@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../../lib/constants';
-import type { ActiveProject } from '../../lib/derive';
+import { displayStatusOf, type ActiveProject } from '../../lib/derive';
 import { stageProgressOf } from '../../lib/derive';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 
 const { item, href, coverUrl } = Astro.props;
 const { project, journey } = item;
+const status = displayStatusOf(project);
 
 const progress = stageProgressOf(project);
 const techSummary = project.techStack.slice(0, 2).join(' / ');
@@ -20,9 +21,9 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 
 <article class="active-card">
   <div class="active-card__kicker">
-    <span class="active-card__status" data-status={project.status}>
+    <span class="active-card__status" data-status={status}>
       <span class="active-card__dot" aria-hidden="true"></span>
-      {PROJECT_STATUS_LABELS[project.status]}
+      {PROJECT_STATUS_LABELS[status]}
     </span>
     <span class="active-card__rule" aria-hidden="true"></span>
     <span class="active-card__updated">
@@ -137,18 +138,23 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
     background: var(--color-brand);
   }
 
-  .active-card__status[data-status='validating'] .active-card__dot {
+  .active-card__status[data-status='verifying'] .active-card__dot {
     background: var(--color-warning);
   }
 
   .active-card__status[data-status='delivered'] .active-card__dot,
-  .active-card__status[data-status='running'] .active-card__dot {
+  .active-card__status[data-status='operating'] .active-card__dot {
     background: var(--color-success);
   }
 
   .active-card__status[data-status='planning'] .active-card__dot {
     background: transparent;
     border: var(--border-width) solid currentColor;
+  }
+
+  .active-card__status[data-status='paused'] .active-card__dot {
+    background: transparent;
+    border: var(--border-width) dashed var(--color-warning);
   }
 
   .active-card__rule {

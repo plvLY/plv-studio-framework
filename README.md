@@ -142,6 +142,7 @@ images/                            头像、OG 图、项目封面
 - `schemaVersion`：项目事实 `2.0`，其余清单 Markdown 与 JSON 为 `1.0`。
 - `slug` 与文档 id 只能使用小写字母、数字、连字符。
 - 项目状态由六段 `stages[]` 派生，数据里不写 `status`；阶段增量登记，未写的段由框架补齐。
+- 管理属性 `archived`（归档）与 `paused`（暂缓）与生命周期分离：`paused: true` 展示为「暂缓」，移出在研区、单独成筛选档，恢复时删除即可，阶段与日期保留；两者不能同时为 true。
 - 项目动态只由 `index.md` frontmatter 的 `changelog[]` 生成，按日期倒序展示；文档 `changes[]` 只派生更新时间与 sitemap `lastmod`，不生成动态条目。
 - 工程领域固定四个：`product-project` / `software-design` / `ai-agent` / `quality-delivery`，配置在 `engineering/index.md` 的 `domains[]`，`order` 为两位字符串。
 - 工程清单表格路径格式 `领域/二级领域/[三级目录]/内容id`（2~4 段英文 slug），允许 0 行；二级/三级不进入 URL，详情页链接固定为 `/engineering/{domain}/{id}/`。

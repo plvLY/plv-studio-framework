@@ -5,9 +5,11 @@ import ProjectGridCard from './ProjectGridCard.astro';
 
 interface Props {
   projects: readonly Project[];
+  /** 全站统一口径的最近更新日期，按 slug 索引。 */
+  recentUpdates: Record<string, string>;
 }
 
-const { projects } = Astro.props;
+const { projects, recentUpdates } = Astro.props;
 ---
 
 <div class="project-grid" data-project-list>
@@ -17,7 +19,7 @@ const { projects } = Astro.props;
         project={project}
         href={`/projects/${project.slug}/`}
         previewUrl={project.preview === 'generic' ? null : getDataUrl(project.cover)}
-        updatedAt={project.updatedAt}
+        updatedAt={recentUpdates[project.slug] ?? project.updatedAt}
       />
     ))
   }

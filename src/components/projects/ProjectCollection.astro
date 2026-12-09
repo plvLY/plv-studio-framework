@@ -5,9 +5,11 @@ import ProjectGrid from './ProjectGrid.astro';
 
 interface Props {
   projects: readonly Project[];
+  /** 全站统一口径的最近更新日期，按 slug 索引。 */
+  recentUpdates: Record<string, string>;
 }
 
-const { projects } = Astro.props;
+const { projects, recentUpdates } = Astro.props;
 
 // 类型筛选按项目实际出现的情况生成，不预设空分类。
 const types = Array.from(new Set(projects.map((project) => project.type))) as ProjectType[];
@@ -15,7 +17,7 @@ const types = Array.from(new Set(projects.map((project) => project.type))) as Pr
 
 <div class="project-collection" data-project-collection>
   <ProjectFilters types={types} />
-  <ProjectGrid projects={projects} />
+  <ProjectGrid projects={projects} recentUpdates={recentUpdates} />
 </div>
 
 <script>

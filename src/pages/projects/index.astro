@@ -1,7 +1,7 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import { getDataUrl, loadSiteData } from '../../lib/data-source';
-import { deriveActiveProjects, deriveProjectStats } from '../../lib/derive';
+import { deriveActiveProjects, deriveProjectStats, deriveRecentUpdate } from '../../lib/derive';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import ActiveProjectCard from '../../components/projects/ActiveProjectCard.astro';
 import ActiveProjectsEmpty from '../../components/projects/ActiveProjectsEmpty.astro';
@@ -19,6 +19,19 @@ const documentsBySlug = Object.fromEntries(
   Object.entries(data.documents).map(([slug, documents]) => [
     slug,
     documents.map((document) => document.meta),
+  ]),
+);
+
+// 全站「最近更新」统一口径：动态、文档 changes 与 project.updatedAt 取最大值。
+// 在研卡片、网格卡片、详情页、sitemap 都消费这一结果，避免同一项目显示不同日期。
+const recentUpdates = Object.fromEntries(
+  projects.map((project) => [
+    project.slug,
+    deriveRecentUpdate(
+      project,
+      data.changelogs[project.slug] ?? null,
+      documentsBySlug[project.slug] ?? [],
+    ),
   ]),
 );
 
@@ -85,7 +98,7 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
     />
     {
       projects.length > 0 ? (
-        <ProjectCollection projects={projects} />
+        <ProjectCollection projects={projects} recentUpdates={recentUpdates} />
       ) : (
         <EmptyState
           title="还没有公开项目"

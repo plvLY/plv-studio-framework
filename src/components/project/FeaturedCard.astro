@@ -8,11 +8,13 @@ interface Props {
   project: Project;
   href: string;
   coverUrl: string;
+  /** 最近更新日期，与列表页、详情页共用同一口径。 */
+  date: string;
   /** archive：单个项目时的横向档案卡；tile：2 ~ 3 个项目时的网格卡。 */
   variant?: 'archive' | 'tile';
 }
 
-const { project, href, coverUrl, variant = 'tile' } = Astro.props;
+const { project, href, coverUrl, date, variant = 'tile' } = Astro.props;
 
 const code = project.code ?? project.slug.toUpperCase();
 const status = displayStatusOf(project);
@@ -61,8 +63,8 @@ const tags = project.techStack.slice(0, 2);
 
       {
         variant === 'archive' && (
-          <time class="featured-card__date" datetime={project.updatedAt}>
-            {project.updatedAt}
+          <time class="featured-card__date" datetime={date}>
+            {date}
           </time>
         )
       }

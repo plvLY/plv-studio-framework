@@ -1,7 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getDataUrl, loadSiteData } from '../lib/data-source';
-import { deriveFeatured, deriveProjectStats, deriveProjectUpdates } from '../lib/derive';
+import {
+  deriveFeatured,
+  deriveProjectStats,
+  deriveProjectUpdates,
+  deriveRecentUpdate,
+} from '../lib/derive';
 import { dedupeByContent, selectAcrossDomains } from '../lib/engineering';
 import Hero from '../components/project/Hero.astro';
 import StudioOverview from '../components/project/StudioOverview.astro';
@@ -26,6 +31,25 @@ const stats = deriveProjectStats(projects);
 const engineeringItems = data.engineering?.items ?? [];
 const engineeringDomains = [...(data.engineering?.index.domains ?? [])].sort(
   (left, right) => left.order.localeCompare(right.order) || left.id.localeCompare(right.id),
+);
+
+const documentsBySlug = Object.fromEntries(
+  Object.entries(data.documents).map(([slug, documents]) => [
+    slug,
+    documents.map((document) => document.meta),
+  ]),
+);
+
+// 与项目列表页、详情页共用同一口径，避免首页精选卡显示不同的最近更新日期。
+const projectDates = Object.fromEntries(
+  projects.map((project) => [
+    project.slug,
+    deriveRecentUpdate(
+      project,
+      data.changelogs[project.slug] ?? null,
+      documentsBySlug[project.slug] ?? [],
+    ),
+  ]),
 );
 
 const featured = deriveFeatured(projects).slice(0, FEATURED_PROJECT_LIMIT);
@@ -115,6 +139,7 @@ const description = data.profile.seo.defaultDescription;
               project={project}
               href={`/projects/${project.slug}/`}
               coverUrl={getDataUrl(project.cover)}
+              date={projectDates[project.slug] ?? project.updatedAt}
               variant={featuredVariant}
             />
           ))}

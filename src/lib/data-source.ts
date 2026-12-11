@@ -566,7 +566,8 @@ async function loadDocumentMarkdown(
   const parsed = parseMarkdown(raw, path);
   const meta = parseContract(documentMdSchema, parsed.data, path, 'V-20');
   const changes: DocumentChange[] = meta.changes ?? [{ date: fallbackDate, note: '首次发布' }];
-  const date = meta.date ?? fallbackDate;
+  // 文档卡片日期缺省取首条变更日期，与数据仓 README 的约定保持一致。
+  const date = meta.date ?? changes[0]?.date ?? fallbackDate;
   const summary = meta.summary ?? deriveSummary(parsed.body);
 
   // 摘要标记只用于派生 summary，不进入正文渲染。

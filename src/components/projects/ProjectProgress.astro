@@ -1,19 +1,20 @@
 ---
-import type { StageProgressInfo } from '../../lib/derive';
-
 interface Props {
-  progress: StageProgressInfo;
+  /** 进度条标题，默认「开发进度」。 */
+  label?: string;
+  /** 0-100 的进度值。 */
+  value: number;
   /** 进度条下方的补充说明。 */
   note?: string;
 }
 
-const { progress, note } = Astro.props;
+const { label = '开发进度', value, note } = Astro.props;
 ---
 
 <div class="project-progress">
   <div class="project-progress__meta">
-    <span class="project-progress__label">阶段进度</span>
-    <span class="project-progress__value">{progress.percent}%</span>
+    <span class="project-progress__label">{label}</span>
+    <span class="project-progress__value">{value}%</span>
   </div>
 
   <div
@@ -21,16 +22,13 @@ const { progress, note } = Astro.props;
     role="progressbar"
     aria-valuemin="0"
     aria-valuemax="100"
-    aria-valuenow={progress.percent}
-    aria-label={`阶段进度 ${progress.percent}%`}
+    aria-valuenow={value}
+    aria-label={`${label} ${value}%`}
   >
-    <div class="project-progress__fill" style={`width: ${progress.percent}%`}></div>
+    <div class="project-progress__fill" style={`width: ${value}%`}></div>
   </div>
 
-  <p class="project-progress__note">
-    已完成 {progress.completed} / {progress.applicable} 个适用阶段
-    {note ? ` · ${note}` : ''}
-  </p>
+  {note && <p class="project-progress__note">{note}</p>}
 </div>
 
 <style>

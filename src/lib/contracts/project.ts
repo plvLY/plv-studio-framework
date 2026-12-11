@@ -184,6 +184,30 @@ const engineeringRefSchema = z.strictObject({
   id: docIdSchema,
 });
 
+/** 开发计划阶段权重配置；缺省时按阶段等权。 */
+export const progressPhaseSchema = z.strictObject({
+  id: z.string().regex(/^[SM]\d+$/, '阶段 id 应为 S0 / M1 等形式'),
+  weight: z.number().positive(),
+});
+
+/** 单个开发阶段的进度统计。 */
+export const devPhaseProgressSchema = z.strictObject({
+  id: z.string(),
+  total: z.number().int().nonnegative(),
+  completed: z.number().int().nonnegative(),
+  percent: z.number().min(0).max(100),
+});
+
+/** 由开发计划文档派生的整体进度。 */
+export const devProgressSchema = z.strictObject({
+  percent: z.number().min(0).max(100),
+  phases: z.array(devPhaseProgressSchema),
+});
+
+export type ProgressPhaseConfig = z.infer<typeof progressPhaseSchema>;
+export type DevPhaseProgress = z.infer<typeof devPhaseProgressSchema>;
+export type DevProgress = z.infer<typeof devProgressSchema>;
+
 /** 项目文档 Markdown 的单条变更记录；note 由作者手写。 */
 export const documentChangeSchema = z.strictObject({
   date: dateSchema,
@@ -212,6 +236,10 @@ const projectDocumentMetaSchema = z.strictObject({
   order: z.number().int().min(0).optional(),
   /** 文档变更记录；来自正文 frontmatter 的 changes。 */
   changes: z.array(documentChangeSchema).optional(),
+  /** 该文档是否为开发进度数据源；缺省 false。 */
+  progressSource: z.boolean().optional(),
+  /** 计入进度的开发阶段及权重；缺省时按出现的阶段等权。 */
+  progressPhases: z.array(progressPhaseSchema).optional(),
 });
 
 export const projectSchema = z
@@ -251,6 +279,8 @@ export const projectSchema = z
     links: z.array(linkSchema).default([]),
     engineeringRefs: z.array(engineeringRefSchema).default([]),
     documents: z.array(projectDocumentMetaSchema).default([]),
+    /** 由开发计划文档派生；无数据源时为 null。 */
+    developmentProgress: devProgressSchema.nullable().optional(),
   })
   .superRefine((project, ctx) => {
     if (project.updatedAt < project.startedAt) {
@@ -384,6 +414,8 @@ export const documentMdSchema = z.strictObject({
   order: z.number().int().min(1).optional(),
   summary: z.string().optional(),
   changes: z.array(documentChangeSchema).min(1, '至少一条变更记录').optional(),
+  progressSource: z.boolean().optional(),
+  progressPhases: z.array(progressPhaseSchema).optional(),
 });
 export type DocumentMd = z.infer<typeof documentMdSchema>;
 export type DocumentChange = z.infer<typeof documentChangeSchema>;

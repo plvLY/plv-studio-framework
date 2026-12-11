@@ -1,8 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../../lib/constants';
-import { displayStatusOf, type ActiveProject } from '../../lib/derive';
-import { stageProgressOf } from '../../lib/derive';
+import { deriveCurrentStage, displayStatusOf, type ActiveProject } from '../../lib/derive';
 
 interface Props {
   item: ActiveProject;
@@ -14,7 +13,8 @@ const { item, href, coverUrl } = Astro.props;
 const { project, journey } = item;
 const status = displayStatusOf(project);
 
-const progress = stageProgressOf(project);
+const devProgress = project.developmentProgress;
+const currentStage = deriveCurrentStage(project);
 const techSummary = project.techStack.slice(0, 2).join(' / ');
 const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 ---
@@ -48,22 +48,28 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
           <dt>技术栈</dt>
           <dd>{techSummary}</dd>
         </div>
-        <div class="active-card__fact active-card__fact--progress">
-          <dt>阶段进度</dt>
-          <dd class="active-card__progress">
-            <span class="active-card__percent">{progress.percent}%</span>
-            <span
-              class="active-card__bar"
-              role="progressbar"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow={progress.percent}
-              aria-label={`阶段进度 ${progress.percent}%`}
-            >
-              <span class="active-card__bar-fill" style={`width: ${progress.percent}%`}></span>
-            </span>
-          </dd>
+        <div class="active-card__fact">
+          <dt>当前阶段</dt>
+          <dd>{currentStage?.name ?? '—'}</dd>
         </div>
+        {devProgress && (
+          <div class="active-card__fact active-card__fact--progress">
+            <dt>开发进度</dt>
+            <dd class="active-card__progress">
+              <span class="active-card__percent">{devProgress.percent}%</span>
+              <span
+                class="active-card__bar"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={devProgress.percent}
+                aria-label={`开发进度 ${devProgress.percent}%`}
+              >
+                <span class="active-card__bar-fill" style={`width: ${devProgress.percent}%`}></span>
+              </span>
+            </dd>
+          </div>
+        )}
       </dl>
 
       <p class="active-card__cta" aria-hidden="true">

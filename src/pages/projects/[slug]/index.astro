@@ -9,7 +9,7 @@ import {
   getProjectChangelog,
   getProjectSlugs,
 } from '../../../lib/data-source';
-import { deriveJourney, stageProgressOf } from '../../../lib/derive';
+import { deriveJourney } from '../../../lib/derive';
 import { stageNameOf } from '../../../lib/constants';
 import { renderMarkdown } from '../../../lib/markdown';
 import Breadcrumb from '../../../components/project/Breadcrumb.astro';
@@ -42,10 +42,14 @@ const [project, profile, changelog, documents, projectBody] = await Promise.all(
 ]);
 
 const journey = deriveJourney(project, changelog, documents);
-const progress = stageProgressOf(project);
+const devProgress = project.developmentProgress;
+const devNote = devProgress
+  ? `${devProgress.phases.reduce((sum, phase) => sum + phase.completed, 0)} / ${devProgress.phases.reduce((sum, phase) => sum + phase.total, 0)} 项任务完成`
+  : undefined;
 
-// 按派生状态分级展示开发进度：
-// 开发中：进度条 + 完整阶段列表；交付后：进度恒为 100% 故隐藏，列表降为历史记录；归档：列表折叠。
+// 按派生状态分级展示：
+// 开发中：有开发计划时显示任务进度条 + 阶段列表；无数据源时只显示阶段列表。
+// 交付后：列表降为历史记录；归档：列表折叠。
 const ACTIVE_STATES = ['planning', 'developing', 'verifying'];
 const isActive = ACTIVE_STATES.includes(project.status);
 const isArchived = project.status === 'archived';
@@ -88,9 +92,18 @@ const description = project.summary;
           <SectionHeading title={progressTitle} />
 
           <div class="project-development">
-            {isActive && (
+            {isActive && devProgress && (
               <div class="project-development__progress">
-                <ProjectProgress progress={progress} />
+                <ProjectProgress value={devProgress.percent} note={devNote} />
+                <ul class="dev-phase-list">
+                  {devProgress.phases.map((phase) => (
+                    <li>
+                      <span class="dev-phase-list__id">{phase.id}</span>
+                      <span>{phase.completed} / {phase.total}</span>
+                      <span>{phase.percent}%</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -202,6 +215,34 @@ const description = project.summary;
   .project-development {
     display: grid;
     gap: var(--space-6);
+  }
+
+  .project-development__progress {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .dev-phase-list {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .dev-phase-list li {
+    display: grid;
+    grid-template-columns: 3rem 1fr 3rem;
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .dev-phase-list__id {
+    font-family: var(--font-family-mono);
+    color: var(--color-text-tertiary);
   }
 
   .project-development__archive {

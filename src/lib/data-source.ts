@@ -29,6 +29,7 @@ import {
 } from './contracts';
 import { deriveEngineeringUpdates, type DerivedEngineeringUpdate } from './engineering';
 import { deriveProjectStatus } from './project-status';
+import { parseDevProgress } from './dev-progress';
 
 /** 单请求超时时间（毫秒）。 */
 const FETCH_TIMEOUT_MS = 10_000;
@@ -581,6 +582,8 @@ async function loadDocumentMarkdown(
       file: path,
       order: meta.order ?? 0,
       changes,
+      progressSource: meta.progressSource,
+      progressPhases: meta.progressPhases,
     },
     body,
   };
@@ -774,6 +777,18 @@ async function loadSiteDataInternal(): Promise<SiteData> {
 
       // 把派生后的元信息回填到项目对象，供列表页与站点地图使用。
       project.documents = loaded.map((document) => document.meta);
+
+      // 开发进度来自显式标记的开发计划文档；没有数据源时保持 null，页面隐藏进度条。
+      const progressDocument = loaded.find(
+        (document) =>
+          document.meta.progressSource === true && document.meta.stage === 'development',
+      );
+
+      if (progressDocument) {
+        project.developmentProgress =
+          parseDevProgress(progressDocument.body, progressDocument.meta.progressPhases) ?? null;
+      }
+
       documents[item.slug] = loaded;
     }),
   );

@@ -25,6 +25,11 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
       <span class="active-card__dot" aria-hidden="true"></span>
       {PROJECT_STATUS_LABELS[status]}
     </span>
+    {currentStage && (
+      <span class="active-card__stage" aria-hidden="true">
+        · {currentStage.name}
+      </span>
+    )}
     <span class="active-card__rule" aria-hidden="true"></span>
     <span class="active-card__updated">
       更新于 <time datetime={journey.recentUpdate}>{updatedLabel}</time>
@@ -47,10 +52,6 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
         <div class="active-card__fact">
           <dt>技术栈</dt>
           <dd>{techSummary}</dd>
-        </div>
-        <div class="active-card__fact">
-          <dt>当前阶段</dt>
-          <dd>{currentStage?.name ?? '—'}</dd>
         </div>
         {devProgress && (
           <div class="active-card__fact active-card__fact--progress">
@@ -98,6 +99,8 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
     position: relative;
     display: grid;
     gap: var(--space-6);
+    min-width: 0;
+    overflow: hidden;
     padding: var(--space-8);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -129,6 +132,11 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
     gap: 8px;
     color: var(--color-text-primary);
     font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+  }
+
+  .active-card__stage {
+    color: var(--color-text-secondary);
     white-space: nowrap;
   }
 
@@ -223,7 +231,7 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 
   .active-card__facts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     margin: 0;
     padding-top: var(--space-5);
     border-top: var(--border-width) solid var(--color-border);
@@ -259,18 +267,23 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 
   .active-card__progress {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-3);
+    min-width: 0;
   }
 
   .active-card__percent {
+    flex: 0 0 auto;
     font-family: var(--font-family-mono);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .active-card__bar {
     position: relative;
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
     max-width: 96px;
     height: 6px;
     overflow: hidden;
@@ -308,6 +321,8 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 
   .active-card__media {
     position: relative;
+    width: 100%;
+    min-width: 0;
     min-height: 0;
     aspect-ratio: 16 / 10;
     overflow: hidden;
@@ -318,7 +333,9 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
   :global(.active-card__image) {
     position: absolute;
     inset: 0;
+    display: block;
     width: 100%;
+    max-width: 100%;
     height: 100%;
     object-fit: cover;
     transition: transform var(--transition-base);

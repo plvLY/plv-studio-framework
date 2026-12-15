@@ -214,18 +214,10 @@ const description = data.profile.seo.defaultDescription;
     align-items: stretch;
   }
 
-  /* 2 个项目：一大一小编辑式布局 */
+  /* 2 个项目：两张等宽网格卡 */
   .featured-grid--duo {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    align-items: start;
-  }
-
-  .featured-grid--duo > :first-child :global(.featured-card__image) {
-    aspect-ratio: 16 / 9;
-  }
-
-  .featured-grid--duo > :first-child .featured-card__title {
-    font-size: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
   }
 
   /* 3 个及以上项目：三列网格 */

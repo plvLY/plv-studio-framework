@@ -280,6 +280,11 @@ const tags = project.techStack.slice(0, 2);
   }
 
   /* 2 ~ 3 个项目：网格卡（上图下文） */
+  /* 图片区按内容高度，内容区吸收剩余高度，避免摘要长短影响图片区高度 */
+  .featured-card--tile {
+    grid-template-rows: auto 1fr;
+  }
+
   .featured-card--tile .featured-card__media {
     padding: var(--space-6);
     border-bottom: var(--border-width) solid var(--color-border);

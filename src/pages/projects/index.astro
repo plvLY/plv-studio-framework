@@ -36,6 +36,8 @@ const recentUpdates = Object.fromEntries(
 );
 
 const activeList = deriveActiveProjects(projects, data.changelogs, documentsBySlug);
+const activeLayout = activeList.length === 1 ? 'single' : 'duo';
+const activeVariant = activeList.length === 1 ? 'full' : 'compact';
 const stats = deriveProjectStats(projects);
 const studioName = data.profile.brand.studioName;
 
@@ -76,12 +78,13 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
     />
     {
       activeList.length > 0 ? (
-        <div class="projects-active">
+        <div class:list={['projects-active', `projects-active--${activeLayout}`]}>
           {activeList.slice(0, 2).map((item) => (
             <ActiveProjectCard
               item={item}
               href={`/projects/${item.project.slug}/`}
               coverUrl={getDataUrl(item.project.cover)}
+              variant={activeVariant}
             />
           ))}
         </div>
@@ -162,6 +165,16 @@ const description = 'PLV Studio 的全部公开项目：状态、阶段进度、
   .projects-active {
     display: grid;
     gap: var(--space-6);
+  }
+
+  .projects-active--duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 63.999rem) {
+    .projects-active--duo {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 47.999rem) {

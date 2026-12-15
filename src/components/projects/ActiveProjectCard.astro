@@ -7,19 +7,61 @@ interface Props {
   item: ActiveProject;
   href: string;
   coverUrl: string;
+  /** full 为单项目大卡；compact 为多项目并排的进度追踪卡。 */
+  variant?: 'full' | 'compact';
 }
 
-const { item, href, coverUrl } = Astro.props;
+const { item, href, coverUrl, variant = 'full' } = Astro.props;
 const { project, journey } = item;
 const status = displayStatusOf(project);
+const isCompact = variant === 'compact';
 
 const devProgress = project.developmentProgress;
 const currentStage = deriveCurrentStage(project);
-const techSummary = project.techStack.slice(0, 2).join(' / ');
+const currentStageSummary =
+  project.stages.find((stage) => stage.id === currentStage?.id)?.summary?.trim() ||
+  '按开发计划持续推进。';
+const techTags = project.techStack.slice(0, 2);
+const extraTechCount = Math.max(0, project.techStack.length - techTags.length);
 const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
+
+const completedTasks = devProgress
+  ? devProgress.phases.reduce((sum, phase) => sum + phase.completed, 0)
+  : 0;
+const totalTasks = devProgress
+  ? devProgress.phases.reduce((sum, phase) => sum + phase.total, 0)
+  : 0;
+const phaseLabels: Record<string, string> = {
+  S0: 'S0 基础设施',
+  M1: 'M1 核心知识服务',
+  M2: 'M2 独立 Web 应用',
+  M3: 'M3 标准化接口',
+};
+const completedPhase = devProgress?.phases.filter((phase) => phase.percent === 100).at(-1);
+const progressNote = devProgress
+  ? `${completedTasks} / ${totalTasks} 项任务完成${completedPhase ? ` · ${phaseLabels[completedPhase.id] ?? completedPhase.id} 已完成` : ''}`
+  : '';
+
+const stagePathLabels: Record<string, string> = {
+  requirements: '需求',
+  design: '设计',
+  development: '开发',
+  testing: '验证',
+};
+const stagePath = project.stages
+  .filter((stage) => stage.id in stagePathLabels)
+  .map((stage) => ({
+    label: stagePathLabels[stage.id] ?? stage.id,
+    state:
+      stage.status === 'completed'
+        ? 'completed'
+        : stage.status === 'in_progress'
+          ? 'in_progress'
+          : 'pending',
+  }));
 ---
 
-<article class="active-card">
+<article class="active-card" data-variant={variant}>
   <div class="active-card__kicker">
     <span class="active-card__status" data-status={status}>
       <span class="active-card__dot" aria-hidden="true"></span>
@@ -36,62 +78,125 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
     </span>
   </div>
 
-  <div class="active-card__main">
-    <div class="active-card__content">
-      <h3 class="active-card__title">
-        <a class="active-card__link" href={href}>{project.title}</a>
-      </h3>
+  {isCompact ? (
+    <div class="active-card__compact">
+      <div class="active-card__headline">
+        <h3 class="active-card__title">
+          <a class="active-card__link" href={href}>{project.title}</a>
+        </h3>
+        <p class="active-card__summary active-card__summary--compact">{project.summary}</p>
+      </div>
 
-      <p class="active-card__summary">{project.summary}</p>
-
-      <dl class="active-card__facts">
-        <div class="active-card__fact">
-          <dt>项目类型</dt>
-          <dd>{PROJECT_TYPE_LABELS[project.type]}</dd>
-        </div>
-        <div class="active-card__fact">
-          <dt>技术栈</dt>
-          <dd>{techSummary}</dd>
-        </div>
-        {devProgress && (
-          <div class="active-card__fact active-card__fact--progress">
-            <dt>开发进度</dt>
-            <dd class="active-card__progress">
+      <div class="active-card__tracking">
+        {devProgress ? (
+          <div class="compact-progress">
+            <div class="compact-progress__meta">
+              <span>开发进度</span>
               <span class="active-card__percent">{devProgress.percent}%</span>
-              <span
-                class="active-card__bar"
-                role="progressbar"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow={devProgress.percent}
-                aria-label={`开发进度 ${devProgress.percent}%`}
-              >
-                <span class="active-card__bar-fill" style={`width: ${devProgress.percent}%`}></span>
-              </span>
-            </dd>
+            </div>
+            <span
+              class="active-card__bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={devProgress.percent}
+              aria-label={`开发进度 ${devProgress.percent}%`}
+            >
+              <span class="active-card__bar-fill" style={`width: ${devProgress.percent}%`}></span>
+            </span>
+            <p class="compact-progress__note">{progressNote}</p>
+          </div>
+        ) : (
+          <div class="compact-stages">
+            <span class="compact-stages__label">阶段路径</span>
+            <div class="compact-stages__list">
+              {stagePath.map((stage) => (
+                <span class="compact-stages__item">
+                  <span class="compact-stages__dot" data-state={stage.state} aria-hidden="true"></span>
+                  <span>{stage.label}</span>
+                </span>
+              ))}
+            </div>
+            <p class="compact-stages__note">{currentStageSummary}</p>
           </div>
         )}
-      </dl>
+      </div>
 
-      <p class="active-card__cta" aria-hidden="true">
-        <span class="active-card__cta-text">查看项目详情</span>
-        <span class="active-card__arrow">↗</span>
+      <ul class="active-card__tags" aria-label="技术栈">
+        {techTags.map((tag) => (
+          <li class="active-card__tag">{tag}</li>
+        ))}
+        {extraTechCount > 0 && <li class="active-card__tag">+{extraTechCount}</li>}
+      </ul>
+
+      <p class="active-card__cta active-card__cta--compact">
+        <span>
+          {PROJECT_STATUS_LABELS[status]} · {currentStage?.name ?? '—'}
+        </span>
+        <span class="active-card__cta-inline">
+          <span class="active-card__cta-text">查看详情</span>
+          <span class="active-card__arrow">↗</span>
+        </span>
       </p>
     </div>
+  ) : (
+    <div class="active-card__main">
+      <div class="active-card__content">
+        <h3 class="active-card__title">
+          <a class="active-card__link" href={href}>{project.title}</a>
+        </h3>
 
-    <div class="active-card__media">
-      <Image
-        class="active-card__image"
-        src={coverUrl}
-        alt={project.coverAlt}
-        inferSize
-        widths={[480, 720, 960]}
-        sizes="(max-width: 47.999rem) 100vw, 560px"
-        loading="lazy"
-        decoding="async"
-      />
+        <p class="active-card__summary">{project.summary}</p>
+
+        <dl class="active-card__facts">
+          <div class="active-card__fact">
+            <dt>项目类型</dt>
+            <dd>{PROJECT_TYPE_LABELS[project.type]}</dd>
+          </div>
+          <div class="active-card__fact">
+            <dt>技术栈</dt>
+            <dd>{techTags.join(' / ')}</dd>
+          </div>
+          {devProgress && (
+            <div class="active-card__fact active-card__fact--progress">
+              <dt>开发进度</dt>
+              <dd class="active-card__progress">
+                <span class="active-card__percent">{devProgress.percent}%</span>
+                <span
+                  class="active-card__bar"
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow={devProgress.percent}
+                  aria-label={`开发进度 ${devProgress.percent}%`}
+                >
+                  <span class="active-card__bar-fill" style={`width: ${devProgress.percent}%`}></span>
+                </span>
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        <p class="active-card__cta">
+          <span class="active-card__cta-text">查看项目详情</span>
+          <span class="active-card__arrow">↗</span>
+        </p>
+      </div>
+
+      <div class="active-card__media">
+        <Image
+          class="active-card__image"
+          src={coverUrl}
+          alt={project.coverAlt}
+          inferSize
+          widths={[480, 720, 960]}
+          sizes="(max-width: 47.999rem) 100vw, 560px"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
     </div>
-  </div>
+  )}
 </article>
 
 <style>
@@ -343,6 +448,158 @@ const updatedLabel = journey.recentUpdate.replaceAll('-', '.');
 
   .active-card:hover :global(.active-card__image) {
     transform: scale(1.02);
+  }
+
+  /* compact：多项目并排的进度追踪卡 */
+  .active-card[data-variant='compact'] {
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border-left: 2px solid var(--color-brand);
+  }
+
+  .active-card__compact {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .active-card__headline {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .active-card[data-variant='compact'] .active-card__title {
+    margin: 0;
+    font-size: var(--font-size-2xl);
+  }
+
+  .active-card__summary--compact {
+    display: -webkit-box;
+    overflow: hidden;
+    max-width: none;
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-body);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .active-card__tracking {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .active-card__tracking .active-card__bar {
+    max-width: none;
+  }
+
+  .compact-progress {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .compact-progress__meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .compact-progress__meta .active-card__percent {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-base);
+  }
+
+  .compact-progress__note,
+  .compact-stages__note {
+    margin: 0;
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+  }
+
+  .compact-stages {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .compact-stages__label {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .compact-stages__list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px var(--space-4);
+  }
+
+  .compact-stages__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-xs);
+  }
+
+  .compact-stages__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-border);
+  }
+
+  .compact-stages__dot[data-state='completed'] {
+    background: var(--color-success);
+  }
+
+  .compact-stages__dot[data-state='in_progress'] {
+    background: var(--color-brand);
+  }
+
+  .active-card__tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .active-card__tag {
+    padding: 2px 8px;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+
+  .active-card__cta--compact {
+    justify-content: space-between;
+    padding-top: var(--space-3);
+    border-top: var(--border-width) solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .active-card__cta-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
   }
 
   @media (max-width: 63.999rem) {

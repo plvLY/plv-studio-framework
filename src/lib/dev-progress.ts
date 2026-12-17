@@ -9,8 +9,8 @@ import type { DevProgress, DevPhaseProgress, ProgressPhaseConfig } from './contr
  * - 阶段权重来自文档 frontmatter；缺省时按出现的阶段等权。
  */
 
-const TASK_ROW = /^\|\s*([SM]\d+-\d{2})\s*\|/;
-const TASK_PHASE = /^([SM]\d+)-/;
+const TASK_ROW = /^\|\s*([PSM]\d+-\d+)\s*\|/;
+const TASK_PHASE = /^([PSM]\d+)-/;
 
 type TaskStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -71,7 +71,7 @@ export function parseDevProgress(
     }
 
     // 表头：定位「状态」列；老文档没有该列时状态按 pending 处理。
-    if (/^\|\s*任务ID\s*\|/.test(trimmed)) {
+    if (/^\|\s*(?:任务ID|编号)\s*\|/.test(trimmed)) {
       const cells = splitRow(trimmed);
       statusIndex = cells.findIndex((cell) => /状态/.test(cell));
       continue;

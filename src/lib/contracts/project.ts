@@ -186,7 +186,7 @@ const engineeringRefSchema = z.strictObject({
 
 /** 开发计划阶段权重配置；缺省时按阶段等权。 */
 export const progressPhaseSchema = z.strictObject({
-  id: z.string().regex(/^[SM]\d+$/, '阶段 id 应为 S0 / M1 等形式'),
+  id: z.string().regex(/^[PSM]\d+$/, '阶段 id 应为 P0 / S0 / M1 等形式'),
   weight: z.number().positive(),
 });
 
